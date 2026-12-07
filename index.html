@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Taiwanese Street Food | 臺灣街頭小吃3D遊戲系統</title>
+
+  <!-- 字體載入：繁體中文 Noto Sans TC、夜市書法楷體 LXGW WenKai TC、特粗明體 Noto Serif TC 與 Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@900&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <!-- 全面使用 Font Awesome 6 圖示庫 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+  <!-- 主樣式表 -->
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- Three.js ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 頂部導覽與網頁主標題 -->
+  <header class="top-header">
+    <div class="header-brand">
+      <div class="brand-icon">
+        <i class="fa-solid fa-store"></i>
+      </div>
+      <div class="brand-titles">
+        <h1 class="main-title">Taiwanese Street Food | 臺灣街頭小吃3D遊戲系統</h1>
+        <p class="sub-title">
+          <i class="fa-solid fa-fire-flame-curved"></i>
+          夜市頭家擬真模擬經營・十大經典小吃自由掌廚（可滑鼠拖曳環視／滾輪縮放）
+        </p>
+      </div>
+    </div>
+
+    <!-- 經營數據 HUD -->
+    <div class="hud-stats">
+      <div class="stat-pill stat-money" title="夜市營業額 (NT$)">
+        <i class="fa-solid fa-coins"></i>
+        <span class="stat-label">資金</span>
+        <strong id="hud-money">NT$ 0</strong>
+      </div>
+      <div class="stat-pill stat-served" title="已服務顧客數">
+        <i class="fa-solid fa-bowl-food"></i>
+        <span class="stat-label">出餐</span>
+        <strong id="hud-served">0</strong>
+      </div>
+      <div class="stat-pill stat-combo" title="連續完美出餐連擊">
+        <i class="fa-solid fa-bolt"></i>
+        <span class="stat-label">連擊</span>
+        <strong id="hud-combo">x0</strong>
+      </div>
+      <div class="stat-pill stat-reputation" title="夜市名聲評等">
+        <i class="fa-solid fa-star"></i>
+        <span class="stat-label">星級</span>
+        <strong id="hud-stars">5.0</strong>
+      </div>
+    </div>
+
+    <!-- 系統功能按鈕 -->
+    <div class="header-actions">
+      <button id="btn-overview" class="icon-btn" title="夜市全景視角">
+        <i class="fa-solid fa-street-view"></i>
+        <span class="btn-text">夜市全景</span>
+      </button>
+      <button id="btn-culture-modal" class="icon-btn" title="臺灣小吃文化圖鑑">
+        <i class="fa-solid fa-book-bookmark"></i>
+        <span class="btn-text">文化圖鑑</span>
+      </button>
+      <button id="btn-upgrade-modal" class="icon-btn btn-accent" title="攤位設備升級">
+        <i class="fa-solid fa-arrow-up-right-dots"></i>
+        <span class="btn-text">升級攤位</span>
+      </button>
+      <button id="btn-sound" class="icon-btn" title="音效開關">
+        <i class="fa-solid fa-volume-high"></i>
+      </button>
+      <button id="btn-help" class="icon-btn" title="頭家操作指南">
+        <i class="fa-solid fa-circle-question"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- 攤位快速切換列（去各攤位當老闆・附左右滑動快捷箭頭） -->
+  <nav class="stall-nav" aria-label="選擇小吃攤位">
+    <button id="stall-nav-prev" class="nav-scroll-btn" aria-label="向左捲動攤位" title="向左查看攤位">
+      <i class="fa-solid fa-chevron-left"></i>
+    </button>
+    <div class="stall-nav-viewport" id="stall-nav-viewport">
+      <div class="stall-nav-inner" id="stall-nav-list">
+        <!-- 由 JS 動態產生 10 大攤位按鈕（全數使用 Font Awesome） -->
+      </div>
+    </div>
+    <button id="stall-nav-next" class="nav-scroll-btn" aria-label="向右捲動攤位" title="向右查看攤位">
+      <i class="fa-solid fa-chevron-right"></i>
+    </button>
+  </nav>
+
+  <!-- 主要 3D 遊戲舞台與互動介面 -->
+  <main class="game-stage">
+    <!-- Three.js 3D 畫布容器 -->
+    <div id="canvas-container" class="canvas-container"></div>
+
+    <!-- 3D 畫面浮動提示（例如得分、出餐回饋） -->
+    <div id="floating-toast-layer" class="floating-toast-layer" aria-live="polite"></div>
+
+    <!-- 出餐特寫評價印章層 -->
+    <div id="stamp-overlay" class="stamp-overlay hidden" aria-hidden="true">
+      <div class="chef-stamp-badge">
+        <i id="stamp-icon" class="fa-solid fa-award"></i>
+        <span id="stamp-title">必比登推薦</span>
+      </div>
+    </div>
+
+    <!-- 右上角極簡 3D 鏡頭控制膠囊（回正視角 & 操作提示） -->
+    <div class="camera-hud-pill" id="camera-hud-pill">
+      <button id="btn-recenter-cam" class="cam-pill-btn" title="回正目前視角">
+        <i class="fa-solid fa-crosshairs"></i>
+        <span>回正視角</span>
+      </button>
+      <span class="cam-pill-hint" title="在 3D 畫面拖曳即可自由環視整條夜市">
+        <i class="fa-solid fa-computer-mouse"></i>
+        <span>左鍵環視・右鍵平移・滾輪縮放</span>
+      </span>
+    </div>
+
+    <!-- 左側浮動面板：整合精簡版攤位資訊 & 顧客訂單卡（可一鍵收合欣賞 3D 美食） -->
+    <aside class="overlay-left" id="order-panel">
+      <div class="glass-card customer-order-card" id="customer-order-card">
+        <!-- 整合後的精簡攤位標頭列 -->
+        <div class="stall-compact-bar">
+          <div class="stall-compact-left">
+            <span class="stall-icon-mini" id="current-stall-icon">
+              <i class="fa-solid fa-cloud"></i>
+            </span>
+            <div class="stall-compact-meta">
+              <h2 id="current-stall-name">古早味棉花糖</h2>
+              <div class="stall-level-row">
+                <span class="badge-tag" id="current-stall-level">
+                  <i class="fa-solid fa-award"></i> Lv.1
+                </span>
+                <span class="badge-price" id="current-stall-price">
+                  <i class="fa-solid fa-tag"></i> NT$ 50
+                </span>
+              </div>
+            </div>
+          </div>
+          <button id="btn-toggle-order" class="collapse-btn" title="收合／展開訂單面板" aria-label="收合或展開訂單面板">
+            <i class="fa-solid fa-chevron-up"></i>
+          </button>
+        </div>
+
+        <div id="order-collapsible-body" class="order-collapsible-body">
+          <div class="order-header">
+            <div class="customer-info">
+              <span class="customer-avatar"><i class="fa-solid fa-user-astronaut"></i></span>
+              <div>
+                <strong id="customer-name">夜市饕客</strong>
+                <span class="order-subtitle" id="customer-mood">
+                  <i class="fa-solid fa-face-smile"></i> 期待美食中
+                </span>
+              </div>
+            </div>
+            <div class="order-reward" id="order-reward">
+              <i class="fa-solid fa-sack-dollar"></i> +NT$ 60
+            </div>
+          </div>
+
+          <!-- 在地臺味顧客點餐對話 -->
+          <div class="customer-quote-box">
+            <i class="fa-solid fa-quote-left"></i>
+            <span id="customer-quote">頭家，來一份招牌小吃！</span>
+          </div>
+
+          <!-- 顧客耐心進度條 -->
+          <div class="patience-bar-wrap">
+            <div class="patience-label">
+              <span><i class="fa-solid fa-hourglass-half"></i> 顧客耐心</span>
+              <span id="patience-percent">100%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="patience-fill" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- 訂單詳細要求 -->
+          <div class="order-requirements" id="order-requirements">
+            <!-- JS 動態插入訂單標籤 -->
+          </div>
+
+          <!-- 當前料理製作進度與狀態 -->
+          <div class="cooking-status-box" id="cooking-status-box">
+            <div class="status-title">
+              <i class="fa-solid fa-utensils"></i> 料理台狀態
+            </div>
+            <div id="cooking-status-content" class="status-content">
+              請開始製作顧客的餐點！
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 全景模式浮動歡迎/快速選擇提示 -->
+    <div id="overview-banner" class="overview-banner hidden">
+      <div class="glass-card overview-card">
+        <h3><i class="fa-solid fa-shop"></i> 歡迎來到臺灣夜市 3D 美食街！</h3>
+        <p>點擊 3D 場景中的任一攤位，或點選上方攤位列，即可馬上進去當老闆掌廚！</p>
+        <div class="overview-quick-actions" id="overview-quick-actions"></div>
+      </div>
+    </div>
+
+    <!-- 底部浮動操作控制台（依目前攤位動態切換專屬料理按鍵） -->
+    <section class="control-dock" id="control-dock" aria-label="攤位料理控制台">
+      <div class="control-dock-inner">
+        <div class="dock-step-hint" id="dock-step-hint">
+          <i class="fa-solid fa-hand-pointer"></i>
+          <span id="dock-hint-text">依序點擊下方按鈕完成料理並交給客人！</span>
+        </div>
+        <div class="dock-controls" id="dock-controls">
+          <!-- 由 JS 依攤位動態渲染專屬操作按鈕與互動條 -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 臺灣小吃文化手札彈窗 -->
+  <div id="culture-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="culture-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="culture-modal-title">
+          <i class="fa-solid fa-book-bookmark"></i> 臺灣夜市飲食文化圖鑑
+        </h2>
+        <button class="modal-close" data-close-modal="culture-modal" aria-label="關閉">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          <i class="fa-solid fa-map-location-dot"></i>
+          邊玩邊認識臺灣街頭小吃的臺語唸法、歷史故事與老饕吃法！累積出餐數可獲得專屬名店印章。
+        </p>
+        <div id="culture-grid" class="culture-grid">
+          <!-- JS 動態渲染九大夜市小吃文化卡片 -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" data-close-modal="culture-modal">
+          <i class="fa-solid fa-utensils"></i> 繼續掌廚
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 攤位升級彈窗 -->
+  <div id="upgrade-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="upgrade-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="upgrade-modal-title">
+          <i class="fa-solid fa-screwdriver-wrench"></i> 夜市攤位設備升級
+        </h2>
+        <button class="modal-close" data-close-modal="upgrade-modal" aria-label="關閉">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          <i class="fa-solid fa-circle-info"></i>
+          升級攤位可大幅提升單份售價與小費加成，讓你成為臺灣夜市大亨！
+        </p>
+        <div id="upgrade-list" class="upgrade-grid">
+          <!-- JS 動態產生各攤位升級卡片 -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-reset-save" class="btn-danger-outline">
+          <i class="fa-solid fa-rotate-left"></i> 重置存檔
+        </button>
+        <button class="btn-primary" data-close-modal="upgrade-modal">
+          <i class="fa-solid fa-check"></i> 返回營業
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 頭家操作指南彈窗 -->
+  <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="help-modal-title">
+          <i class="fa-solid fa-book-open"></i> 臺灣街頭小吃3D遊戲系統・頭家指南
+        </h2>
+        <button class="modal-close" data-close-modal="help-modal" aria-label="關閉">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body help-body">
+        <ul class="help-list">
+          <li>
+            <i class="fa-solid fa-cloud"></i>
+            <div>
+              <strong>古早味棉花糖：</strong>選擇客人指定的糖粉顏色，長按或連點「捲動糖絲」讓 3D 棉花糖膨脹至完美區間（75%~95%）即可出餐！
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-candy-cane"></i>
+            <div>
+              <strong>晶瑩糖葫蘆：</strong>依照訂單順序串上 3 顆水果，點選「裹熱麥芽糖」再「冰鎮脆化」形成晶亮糖衣！
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-circle-dot"></i>
+            <div>
+              <strong>章魚小丸子：</strong>倒麵糊 → 加章魚塊 → 烘烤至半熟時按「翻面煎烤」呈金黃酥脆 → 裝盒淋上指定醬料！
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-fire-burner"></i>
+            <div>
+              <strong>經典夜市牛排：</strong>下鐵板煎牛排、加鐵板麵與荷包蛋，在目標熟度（五分／七分／全熟）區間時翻面定型，最後淋上指定醬汁！
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-bowl-rice"></i>
+            <div>
+              <strong>古早味陽春麵：</strong>選麵條下滾水鍋，計時達到「Q 彈完美」立刻撈起，加入高湯與客人指定配料即可上桌！
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-cubes"></i>
+            <div>
+              <strong>脆皮臭豆腐：</strong>下油鍋炸到金黃酥脆（70%~94%）起鍋，戳洞灌入客人指定的原味或辣味蒜泥醬，再夾上滿滿臺式泡菜！
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-drumstick-bite"></i>
+            <div>
+              <strong>豪大香雞排：</strong>厚切雞排下滾燙油鍋炸至黃金酥脆（72%~95%）撈起，撒上客人指定的胡椒鹽／梅子粉／辣椒粉，再依需求切塊或整塊裝袋！
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-bowl-food"></i>
+            <div>
+              <strong>古早味手工豆花：</strong>從大木桶舀入滑嫩豆花，淋上指定糖水／豆漿，鋪上客人點的古早味配料（花生／紅豆／粉圓）即可端上！
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-egg"></i>
+            <div>
+              <strong>古早味雞蛋糕：</strong>倒入麵糊、加入指定內餡（原味／卡士達／牽絲起司），蓋上鑄鐵烤模烘烤至金黃脆邊（70%~94%）掀蓋裝袋！
+            </div>
+          </li>
+          <li>
+            <i class="fa-solid fa-mug-hot"></i>
+            <div>
+              <strong>手搖珍珠奶茶：</strong>依訂單加入配料、茶底、冰塊甜度，最後點擊「強力手搖」混合出杯！
+            </div>
+          </li>
+        </ul>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" data-close-modal="help-modal">
+          <i class="fa-solid fa-play"></i> 開始當老闆！
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 頁尾：上方為 FB 粉絲專頁連結，下方為版權宣告 -->
+  <footer class="site-footer">
+    <div class="footer-social">
+      <a
+        href="https://www.facebook.com/happyliyuchilltiger/"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="fb-fanpage-link"
+        title="前往 快樂鯉魚秋老虎 Facebook 粉絲專頁"
+      >
+        <i class="fa-brands fa-facebook"></i>
+        <span>快樂鯉魚秋老虎</span>
+      </a>
+    </div>
+    <div class="footer-copyright">
+      Copyright © Liyuchiutiger Gongminshen
+    </div>
+  </footer>
+
+  <!-- 左下角可拖曳霓虹彩色發光抖動吉祥物 -->
+  <div
+    id="mascot-widget"
+    class="mascot-widget"
+    role="button"
+    tabindex="0"
+    aria-label="吉祥物 快樂鯉魚秋老虎（可拖曳移動到任何位置）"
+    title="拖曳我可以移動到畫面任何地方喔！"
+  >
+    <div id="mascot-bubble" class="mascot-bubble hidden">
+      <i class="fa-solid fa-comment-dots"></i>
+      <span id="mascot-bubble-text">頭家加油！生意興隆！</span>
+    </div>
+    <img
+      src="image/LiyuChillGuy.svg"
+      alt="LiyuChillGuy 吉祥物"
+      class="mascot-img"
+      draggable="false"
+    />
+  </div>
+
+  <!-- 遊戲主程式（ES Modules） -->
+  <script type="module" src="js/game.js"></script>
+  <script type="module" src="js/mascot.js"></script>
+</body>
+</html>
