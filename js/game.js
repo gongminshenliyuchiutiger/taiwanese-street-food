@@ -265,12 +265,19 @@ class StreetFoodGame {
       }
     });
 
-    // 左側訂單卡一鍵收合／展開
-    this.dom.btnToggleOrder?.addEventListener('click', () => {
+    // 左側訂單卡一鍵收合／展開（點擊整個標題列或按鈕皆可切換，方便手機操作）
+    const toggleOrderPanel = () => {
       sound.playClick(480);
       const isHidden = this.dom.orderCollapsibleBody?.classList.toggle('hidden');
-      this.dom.btnToggleOrder.classList.toggle('collapsed', Boolean(isHidden));
-    });
+      this.dom.btnToggleOrder?.classList.toggle('collapsed', Boolean(isHidden));
+    };
+    const stallCompactBar = this.dom.btnToggleOrder?.closest('.stall-compact-bar');
+    if (stallCompactBar) {
+      stallCompactBar.style.cursor = 'pointer';
+      stallCompactBar.addEventListener('click', toggleOrderPanel);
+    } else {
+      this.dom.btnToggleOrder?.addEventListener('click', toggleOrderPanel);
+    }
 
     // Esc 鍵快速關閉彈窗
     window.addEventListener('keydown', (e) => {

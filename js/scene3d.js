@@ -279,8 +279,10 @@ export class NightMarket3DScene {
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
+    const aspect = width / Math.max(height, 1);
+    const initialFov = aspect < 1 ? Math.min(68, 45 / Math.pow(aspect, 0.36)) : 45;
 
-    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 180);
+    this.camera = new THREE.PerspectiveCamera(initialFov, aspect, 0.1, 180);
     this.camera.position.set(0, 9.2, 22);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -2914,8 +2916,9 @@ export class NightMarket3DScene {
       const rawCutlet = new THREE.Mesh(rawGeo, rawMat);
       rawCutlet.position.y = 0.04;
       rawChickenTray.add(rawDish, rawCutlet);
-      rawChickenTray.position.set(-1.68, yTop, 0.56);
-      rawChickenTray.scale.setScalar(0.84);
+      // 擺在老闆正前方（油炸鍋與瀝油盤之間的前緣），確保桌機與手機視角都一眼可見、方便點擊
+      rawChickenTray.position.set(-0.02, yTop, -0.82);
+      rawChickenTray.scale.setScalar(0.88);
       parent.add(rawChickenTray);
       this.registerInteractiveProp(stallId, rawChickenTray, 'fry', null, '醃製雞排下油鍋');
 
@@ -3628,7 +3631,9 @@ export class NightMarket3DScene {
   handleResize() {
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    this.camera.aspect = width / height;
+    const aspect = width / Math.max(height, 1);
+    this.camera.fov = aspect < 1 ? Math.min(68, 45 / Math.pow(aspect, 0.36)) : 45;
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.composer?.setSize(width, height);

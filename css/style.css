@@ -41,6 +41,7 @@ html,
 body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background-color: var(--bg-night);
   color: var(--text-main);
@@ -721,11 +722,14 @@ body {
 
 .culture-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 14px;
+  width: 100%;
 }
 
 .culture-card {
+  min-width: 0;
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.045);
   border: 1px solid rgba(255, 184, 48, 0.25);
   border-radius: 14px;
@@ -736,8 +740,10 @@ body {
 }
 
 .culture-photo-wrap {
+  position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 180px;
+  flex-shrink: 0;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid rgba(255, 184, 48, 0.28);
@@ -745,8 +751,12 @@ body {
 }
 
 .culture-photo {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: cover;
   display: block;
   transition: transform 0.35s ease;
@@ -1167,6 +1177,7 @@ body {
 .modal-body {
   padding: 18px 20px;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .modal-intro {
@@ -1360,7 +1371,7 @@ body {
   bottom: 76px;
   width: 96px;
   height: 96px;
-  z-index: 90;
+  z-index: 14;
   cursor: grab;
   touch-action: none;
   display: flex;
@@ -1495,62 +1506,100 @@ body {
 @media (max-width: 820px) {
   :root {
     --header-height: auto;
-    --nav-height: 48px;
-    --footer-height: 58px;
+    --nav-height: 42px;
+    --footer-height: 0px;
   }
 
   .top-header {
     flex-wrap: wrap;
-    padding: 8px 12px;
-    gap: 8px;
+    top: 6px;
+    left: 8px;
+    right: 8px;
+    padding: 5px 8px !important;
+    border-radius: 12px;
+    gap: 5px;
   }
 
   .header-brand {
-    flex: 1 1 100%;
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 6px;
   }
 
   .brand-icon {
-    width: 34px;
-    height: 34px;
-    font-size: 1rem;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    font-size: 0.82rem;
   }
 
   .main-title {
-    font-size: 0.92rem;
+    font-size: 0.8rem;
   }
 
   .sub-title {
-    font-size: 0.7rem;
+    display: none;
   }
 
   .hud-stats {
-    gap: 6px;
-    flex: 1 1 auto;
+    order: 3;
+    gap: 4px;
+    flex: 1 1 100%;
+    min-width: 0;
+    justify-content: space-between;
     overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .hud-stats::-webkit-scrollbar {
+    display: none;
   }
 
   .stat-pill {
-    padding: 4px 8px;
-    font-size: 0.76rem;
+    padding: 2px 7px;
+    font-size: 0.72rem;
+    flex-shrink: 0;
+  }
+
+  .header-actions {
+    gap: 4px;
+    flex-shrink: 0;
   }
 
   .icon-btn {
-    height: 32px;
-    padding: 0 9px;
-    font-size: 0.8rem;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    font-size: 0.74rem;
+    border-radius: 7px;
+  }
+
+  .stall-nav {
+    padding: 0 6px !important;
+    gap: 4px;
+  }
+
+  .stall-tab-btn {
+    padding: 4px 10px;
+    font-size: 0.75rem;
   }
 
   .overlay-left {
     top: 8px;
     left: 8px;
-    width: 248px;
-    gap: 8px;
+    width: min(280px, calc(100vw - 116px));
+    gap: 6px;
   }
 
   .camera-hud-pill {
     top: 8px;
     right: 8px;
-    padding: 4px 6px;
+    padding: 3px 5px;
+  }
+
+  .cam-pill-btn {
+    padding: 4px 8px;
+    font-size: 0.72rem;
   }
 
   .cam-pill-hint {
@@ -1558,8 +1607,23 @@ body {
   }
 
   .customer-order-card {
-    padding: 10px;
-    gap: 7px;
+    padding: 8px 10px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+
+  .stall-compact-bar {
+    padding-bottom: 5px;
+  }
+
+  .stall-icon-mini {
+    width: 28px;
+    height: 28px;
+    font-size: 0.85rem;
+  }
+
+  .stall-compact-meta h2 {
+    font-size: 0.86rem;
   }
 
   .dock-divider {
@@ -1572,33 +1636,64 @@ body {
   }
 
   .control-dock-inner {
-    padding: 9px 10px;
+    padding: 7px 10px;
     border-radius: 14px;
   }
 
   .dock-step-hint {
-    font-size: 0.76rem;
-    margin-bottom: 7px;
+    font-size: 0.72rem;
+    margin-bottom: 6px;
   }
 
   .action-btn {
-    padding: 8px 11px;
-    font-size: 0.8rem;
+    padding: 7px 11px;
+    font-size: 0.78rem;
   }
 
   .mascot-widget {
-    width: 72px;
-    height: 72px;
-    left: 10px;
-    bottom: 66px;
+    width: 46px;
+    height: 46px;
+    left: auto;
+    right: 8px;
+    bottom: 134px;
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
   .overlay-left {
-    width: calc(100vw - 16px);
-    max-height: 34%;
+    width: calc(100vw - 110px);
+    max-height: 36dvh;
     overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .order-collapsible-body {
+    gap: 5px;
+  }
+
+  .order-header {
+    gap: 6px;
+  }
+
+  .customer-avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 0.85rem;
+  }
+
+  .customer-name-row strong {
+    font-size: 0.82rem;
+  }
+
+  .order-reward {
+    font-size: 0.74rem;
+    padding: 3px 7px;
+  }
+
+  .customer-quote-box {
+    font-size: 0.72rem;
+    padding: 5px 7px;
+    line-height: 1.35;
   }
 
   .order-requirements {
@@ -1606,25 +1701,42 @@ body {
   }
 
   .req-chip {
-    font-size: 0.74rem;
-    padding: 3px 7px;
+    font-size: 0.7rem;
+    padding: 2px 6px;
   }
 
   .cooking-status-box {
-    padding: 7px 8px;
+    padding: 5px 7px;
+  }
+
+  .status-title {
+    font-size: 0.7rem;
   }
 
   .status-content {
-    font-size: 0.75rem;
-  }
-
-  .footer-copyright {
     font-size: 0.72rem;
   }
 
-  .fb-fanpage-link {
-    font-size: 0.78rem;
-    padding: 3px 10px;
+  .review-overlay {
+    width: calc(100vw - 20px);
+    bottom: 100px;
+  }
+
+  .modal-card {
+    max-height: 90dvh;
+    border-radius: 14px;
+  }
+
+  .modal-header {
+    padding: 12px 14px;
+  }
+
+  .modal-body {
+    padding: 12px 14px;
+  }
+
+  .modal-footer {
+    padding: 10px 14px;
   }
 }
 
@@ -2262,17 +2374,35 @@ body {
   75% { transform: translate(-3px, 2px) rotate(-0.2deg); }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 820px) {
+  .game-stage {
+    height: 100vh;
+    height: 100dvh;
+  }
+  .top-header {
+    top: 6px !important;
+    left: 8px !important;
+    right: 8px !important;
+  }
+  .stall-nav {
+    top: 92px !important;
+    max-width: calc(100vw - 16px) !important;
+    height: 38px !important;
+  }
+  .overlay-left {
+    top: 136px !important;
+    left: 8px !important;
+    width: calc(100vw - 110px) !important;
+    max-width: 280px !important;
+  }
+  .camera-hud-pill {
+    top: 136px !important;
+    right: 8px !important;
+  }
   .live-chatter-bar {
     display: none;
   }
   .site-footer {
-    display: none !important;
-  }
-  .overlay-left {
-    top: 112px !important;
-  }
-  .camera-hud-pill {
     display: none !important;
   }
 }
