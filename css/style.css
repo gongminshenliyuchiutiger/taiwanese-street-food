@@ -4,22 +4,22 @@
    ========================================================================== */
 
 :root {
-  --bg-night: #0b0d17;
-  --bg-deep: #13172a;
-  --glass-bg: rgba(18, 22, 40, 0.78);
-  --glass-border: rgba(255, 198, 102, 0.25);
-  --glass-highlight: rgba(255, 255, 255, 0.08);
+  --bg-night: #1a0f0a;
+  --bg-deep: #26160e;
+  --glass-bg: rgba(38, 22, 14, 0.86);
+  --glass-border: rgba(255, 183, 3, 0.35);
+  --glass-highlight: rgba(255, 235, 195, 0.1);
 
-  --neon-gold: #ffb830;
-  --neon-red: #ff3b5c;
-  --neon-pink: #ff2e93;
-  --neon-cyan: #00f0ff;
-  --neon-green: #2ee59d;
-  --neon-purple: #a855f7;
+  --neon-gold: #ffb703;
+  --neon-red: #e63946;
+  --neon-pink: #fb7185;
+  --neon-cyan: #fb8500;
+  --neon-green: #4ade80;
+  --neon-purple: #f97316;
 
-  --text-main: #f8fafc;
-  --text-sub: #cbd5e1;
-  --text-muted: #94a3b8;
+  --text-main: #fffbeb;
+  --text-sub: #fde68a;
+  --text-muted: #d6b89c;
 
   --header-height: 68px;
   --nav-height: 54px;
@@ -44,7 +44,7 @@ body {
   overflow: hidden;
   background-color: var(--bg-night);
   color: var(--text-main);
-  font-family: 'Noto Sans TC', 'Outfit', sans-serif;
+  font-family: 'Noto Sans TC', sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
@@ -155,7 +155,7 @@ body {
 }
 
 .stat-pill strong {
-  font-family: 'Outfit', 'Noto Sans TC', sans-serif;
+  font-family: 'Noto Sans TC', sans-serif;
   font-weight: 700;
 }
 
@@ -317,7 +317,7 @@ body {
 }
 
 /* ==========================================================================
-   主要 3D 遊戲舞台與浮動面板
+   主要 3D 遊戲舞臺與浮動面板
    ========================================================================== */
 .game-stage {
   position: relative;
@@ -735,6 +735,27 @@ body {
   gap: 8px;
 }
 
+.culture-photo-wrap {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 184, 48, 0.28);
+  background: rgba(15, 10, 8, 0.6);
+}
+
+.culture-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.culture-card:hover .culture-photo {
+  transform: scale(1.04);
+}
+
 .culture-card-head {
   display: flex;
   align-items: center;
@@ -959,7 +980,7 @@ body {
 }
 
 /* ==========================================================================
-   底部攤位操作控制台
+   底部攤位操作控制臺
    ========================================================================== */
 .control-dock {
   position: absolute;
@@ -1605,4 +1626,757 @@ body {
     font-size: 0.78rem;
     padding: 3px 10px;
   }
+}
+
+/* ==========================================================================
+   臺味原創小遊戲升級樣式：點餐便條、熟客老樣子、評語卡、打烊結算單
+   ========================================================================== */
+
+.stat-shift {
+  border-color: rgba(255, 184, 48, 0.45);
+  background: rgba(255, 184, 48, 0.14);
+}
+.stat-shift i {
+  color: #fbbf24;
+}
+
+/* 點餐便條紙頂部臺式雙色複寫條紋裝飾 */
+.customer-order-card {
+  position: relative;
+  border-top: 4px solid #ffb830;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 232, 163, 0.18);
+}
+
+.customer-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.customer-type-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+}
+.customer-type-badge.type-regular {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+}
+.customer-type-badge.type-rush {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.6);
+}
+.customer-type-badge.type-picky {
+  background: rgba(168, 85, 247, 0.24);
+  color: #e9d5ff;
+  border: 1px solid rgba(168, 85, 247, 0.6);
+}
+.customer-type-badge.type-normal {
+  background: rgba(56, 189, 248, 0.18);
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+.btn-peek-regular {
+  width: 100%;
+  margin: 6px 0 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px dashed rgba(251, 191, 36, 0.7);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fde68a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.18s ease;
+}
+.btn-peek-regular:hover {
+  background: rgba(251, 191, 36, 0.26);
+  transform: translateY(-1px);
+}
+
+.req-chip.mystery-chip {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px dashed rgba(251, 191, 36, 0.65);
+  color: #fef08a;
+}
+
+/* 顧客試吃即時幹話評語彈出卡 */
+.review-overlay {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+  pointer-events: none;
+  width: min(440px, calc(100vw - 32px));
+}
+
+.review-card {
+  background: rgba(15, 20, 38, 0.94);
+  backdrop-filter: blur(12px);
+  border-radius: 16px;
+  padding: 13px 16px;
+  border: 2px solid rgba(255, 184, 48, 0.65);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  animation: reviewPopIn 0.34s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+.review-card.tier-perfect {
+  border-color: #2ee59d;
+  box-shadow: 0 12px 32px rgba(46, 229, 157, 0.28);
+}
+.review-card.tier-ok {
+  border-color: #fbbf24;
+  box-shadow: 0 12px 32px rgba(251, 191, 36, 0.25);
+}
+.review-card.tier-disaster {
+  border-color: #ff3b5c;
+  box-shadow: 0 12px 32px rgba(255, 59, 92, 0.35);
+}
+
+@keyframes reviewPopIn {
+  0% { opacity: 0; transform: translateY(-14px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.review-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.review-dish-badge {
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+.tier-perfect .review-dish-badge {
+  background: rgba(46, 229, 157, 0.22);
+  color: #6ee7b7;
+}
+.tier-disaster .review-dish-badge {
+  background: rgba(255, 59, 92, 0.24);
+  color: #fda4af;
+}
+
+.review-stars {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #fbbf24;
+  letter-spacing: 0.04em;
+}
+
+.review-comment {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.45;
+  margin-bottom: 5px;
+}
+
+.review-meta {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  text-align: right;
+}
+
+/* 臺式打烊收攤結算單彈窗 */
+.summary-receipt-card {
+  max-width: 520px;
+  background: linear-gradient(180deg, #1b2038, #131729);
+  border: 2px solid rgba(255, 184, 48, 0.45);
+}
+
+.receipt-top-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.receipt-day-pill {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.receipt-red-stamp {
+  font-family: 'Noto Sans TC', sans-serif;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #ff4d6d;
+  border: 2.5px solid #ff4d6d;
+  padding: 4px 12px;
+  border-radius: 8px;
+  transform: rotate(-4deg);
+  box-shadow: 0 0 14px rgba(255, 77, 109, 0.25);
+}
+
+.receipt-summary-quote {
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 3px solid #ffb830;
+  padding: 10px 12px;
+  border-radius: 0 10px 10px 0;
+  font-size: 0.88rem;
+  color: #e2e8f0;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+.receipt-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.receipt-stat-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.receipt-stat-box.highlight {
+  background: rgba(46, 229, 157, 0.12);
+  border-color: rgba(46, 229, 157, 0.4);
+}
+.receipt-stat-box .r-label {
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+.receipt-stat-box strong {
+  font-size: 1.1rem;
+  color: #f8fafc;
+}
+.receipt-stat-box.highlight strong {
+  color: #6ee7b7;
+}
+
+.receipt-section-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.receipt-highlights-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.highlight-item {
+  background: rgba(15, 23, 42, 0.65);
+  border-radius: 10px;
+  padding: 8px 11px;
+  border-left: 3px solid #94a3b8;
+}
+.highlight-item.tier-perfect { border-left-color: #2ee59d; }
+.highlight-item.tier-ok { border-left-color: #fbbf24; }
+.highlight-item.tier-disaster { border-left-color: #ff3b5c; }
+
+.highlight-item .hi-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #f8fafc;
+  margin-bottom: 3px;
+}
+.highlight-item p {
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.empty-log {
+  text-align: center;
+  padding: 16px;
+  color: #94a3b8;
+  font-size: 0.84rem;
+}
+
+.summary-receipt-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn-secondary-share {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+  font-weight: 700;
+  font-size: 0.86rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 0.18s ease;
+}
+.btn-secondary-share:hover {
+  background: rgba(56, 189, 248, 0.28);
+}
+
+/* ==========================================================================
+   超擬真全螢幕 100vh 沉浸式舞臺（原創臺灣夜市擺攤體驗）
+   ========================================================================== */
+
+/* 1. 讓 3D 舞臺直接佔滿整張螢幕 */
+.game-stage {
+  position: fixed !important;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+}
+
+/* 2. 頂部列改為輕盈半透明懸浮條，拿掉系統感副標題 */
+.top-header {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  height: auto !important;
+  min-height: 48px;
+  padding: 6px 12px !important;
+  border-radius: 16px;
+  background: rgba(10, 14, 26, 0.52) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.sub-title {
+  display: none !important;
+}
+
+.brand-icon {
+  width: 34px;
+  height: 34px;
+  font-size: 1rem;
+}
+
+.main-title {
+  font-size: 0.94rem;
+}
+
+.stat-pill {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
+.stat-sanity i { color: #38bdf8; }
+.stat-sanity.sanity-low {
+  border-color: rgba(255, 59, 92, 0.85);
+  background: rgba(255, 59, 92, 0.25);
+  animation: sanityPulse 0.7s infinite alternate;
+}
+@keyframes sanityPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+
+.icon-btn {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+
+/* 3. 攤位切換列懸浮於頂部列下方，像極簡藥丸列 */
+.stall-nav {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: auto;
+  max-width: calc(100vw - 24px);
+  height: 42px !important;
+  border-radius: 999px;
+  background: rgba(10, 14, 26, 0.45) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  padding: 0 8px !important;
+  z-index: 25;
+}
+
+.stall-tab-btn {
+  padding: 5px 11px;
+  font-size: 0.8rem;
+}
+
+/* 4. 左側訂單面板與右上角鏡頭膠囊下移避開懸浮列 */
+.overlay-left {
+  top: 118px !important;
+  left: 14px !important;
+}
+
+.camera-hud-pill {
+  top: 118px !important;
+  right: 14px !important;
+  background: rgba(10, 14, 26, 0.48) !important;
+}
+
+/* 5. 超擬真「臺式黃色複寫手寫點餐便條紙」 */
+.customer-order-card {
+  background: linear-gradient(180deg, #fff8d6 0%, #fef0b0 100%) !important;
+  color: #1e293b !important;
+  border: 1px solid #e2c76b !important;
+  border-top: 7px solid #dc2626 !important;
+  border-radius: 6px 6px 14px 14px !important;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), 4px 4px 0 rgba(0, 0, 0, 0.16) !important;
+}
+
+.customer-order-card .stall-compact-bar {
+  border-bottom: 1.5px dashed rgba(148, 108, 30, 0.35);
+  padding-bottom: 8px;
+}
+
+.customer-order-card #current-stall-name,
+.customer-order-card #customer-name {
+  color: #0f172a !important;
+  font-family: 'Noto Sans TC', sans-serif;
+}
+
+.customer-order-card .order-subtitle,
+.customer-order-card .patience-label,
+.customer-order-card .status-title {
+  color: #475569 !important;
+}
+
+.customer-order-card .collapse-btn {
+  background: rgba(15, 23, 42, 0.08);
+  color: #1e293b;
+}
+
+.customer-order-card .customer-quote-box {
+  background: rgba(255, 255, 255, 0.65) !important;
+  border-left: 3px solid #dc2626 !important;
+  color: #1e293b !important;
+  font-family: 'Noto Sans TC', sans-serif;
+}
+
+.customer-order-card .req-chip {
+  background: rgba(255, 255, 255, 0.78) !important;
+  border: 1px solid rgba(30, 41, 59, 0.2) !important;
+  color: #1e3a8a !important;
+  font-weight: 700;
+}
+
+.customer-order-card .req-chip.matched {
+  background: rgba(22, 163, 74, 0.18) !important;
+  border-color: #16a34a !important;
+  color: #14532d !important;
+}
+
+.customer-order-card .req-chip.mystery-chip {
+  background: rgba(245, 158, 11, 0.22) !important;
+  color: #92400e !important;
+  border-color: #d97706 !important;
+}
+
+.customer-order-card .cooking-status-box {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border: 1px solid rgba(148, 108, 30, 0.25) !important;
+  color: #1e293b !important;
+}
+
+.customer-order-card .status-content {
+  color: #1e293b !important;
+  font-weight: 600;
+}
+
+.customer-order-card .status-content strong {
+  color: #b91c1c !important;
+}
+
+.customer-order-card .customer-type-badge.type-regular {
+  background: #fef3c7; color: #92400e; border-color: #f59e0b;
+}
+.customer-order-card .customer-type-badge.type-rush {
+  background: #fee2e2; color: #991b1b; border-color: #ef4444;
+}
+.customer-order-card .customer-type-badge.type-picky {
+  background: #f3e8ff; color: #6b21a8; border-color: #a855f7;
+}
+.customer-order-card .customer-type-badge.type-normal {
+  background: #e0f2fe; color: #075985; border-color: #0284c7;
+}
+
+.btn-peek-regular {
+  background: rgba(217, 119, 6, 0.14);
+  color: #92400e;
+  border-color: #d97706;
+}
+
+.btn-rage-dump {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.16s ease;
+}
+.btn-rage-dump:hover {
+  background: #dc2626;
+  color: #fff;
+}
+
+/* 6. 底部控制臺微調（為置中頁尾保留空間） */
+.control-dock {
+  bottom: 58px !important;
+}
+
+.live-chatter-bar {
+  position: fixed;
+  top: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(520px, calc(100vw - 640px));
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(8, 11, 22, 0.74);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  pointer-events: none;
+  font-size: 0.78rem;
+  color: #f8fafc;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38);
+}
+
+.chatter-speaker {
+  background: #fbbf24;
+  color: #111827;
+  font-weight: 900;
+  font-size: 0.72rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.chatter-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 7. 頁尾置中於畫面正下方 */
+.site-footer {
+  position: fixed !important;
+  bottom: 4px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  min-height: auto !important;
+  padding: 2px 12px !important;
+  background: transparent !important;
+  border: none !important;
+  z-index: 20 !important;
+  opacity: 0.9;
+  pointer-events: auto;
+  text-align: center;
+}
+.site-footer:hover {
+  opacity: 1;
+}
+.footer-copyright {
+  font-size: 0.66rem !important;
+}
+.fb-fanpage-link {
+  font-size: 0.72rem !important;
+  padding: 2px 9px !important;
+}
+
+/* 8. 試吃評語卡避開頂部雙層懸浮條 */
+.review-overlay {
+  top: 118px !important;
+}
+
+/* 9. 物理微震動／強烈震動回饋動畫 */
+.screen-shake-soft {
+  animation: shakeSoft 0.24s ease-out;
+}
+.screen-shake-heavy {
+  animation: shakeHeavy 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes shakeSoft {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-2px, 2px); }
+  50% { transform: translate(2px, -2px); }
+  75% { transform: translate(-1px, 1px); }
+}
+
+@keyframes shakeHeavy {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  15% { transform: translate(-7px, 4px) rotate(-0.6deg); }
+  30% { transform: translate(6px, -5px) rotate(0.6deg); }
+  45% { transform: translate(-6px, 3px) rotate(-0.4deg); }
+  60% { transform: translate(5px, -3px) rotate(0.4deg); }
+  75% { transform: translate(-3px, 2px) rotate(-0.2deg); }
+}
+
+@media (max-width: 768px) {
+  .live-chatter-bar {
+    display: none;
+  }
+  .site-footer {
+    display: none !important;
+  }
+  .overlay-left {
+    top: 112px !important;
+  }
+  .camera-hud-pill {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   全站統一字體（Noto Sans TC）與誘人食慾暖色系（焦糖金黃・炭火橘紅・深烘焙褐）
+   ========================================================================== */
+body,
+button,
+input,
+select,
+textarea,
+h1,
+h2,
+h3,
+h4,
+p,
+span,
+strong,
+a,
+li {
+  font-family: 'Noto Sans TC', sans-serif !important;
+}
+
+.fa-solid,
+.fa-regular,
+.fa-brands,
+.fas,
+.far,
+.fab {
+  font-family: 'Font Awesome 6 Free', 'Font Awesome 6 Brands' !important;
+}
+
+.top-header {
+  background: rgba(34, 18, 10, 0.72) !important;
+  border-color: rgba(255, 183, 3, 0.36) !important;
+}
+
+.stall-nav {
+  background: rgba(34, 18, 10, 0.65) !important;
+  border-color: rgba(255, 183, 3, 0.28) !important;
+}
+
+.camera-hud-pill {
+  background: rgba(34, 18, 10, 0.68) !important;
+  border-color: rgba(255, 183, 3, 0.28) !important;
+}
+
+.cam-pill-btn {
+  border-color: rgba(255, 183, 3, 0.55) !important;
+  background: rgba(251, 133, 0, 0.22) !important;
+  color: #fef3c7 !important;
+}
+
+.control-dock-inner {
+  background: rgba(34, 18, 10, 0.84) !important;
+  border-color: rgba(255, 183, 3, 0.42) !important;
+  box-shadow: 0 12px 32px rgba(20, 8, 2, 0.6) !important;
+}
+
+.action-btn {
+  background: rgba(255, 237, 213, 0.1) !important;
+  border-color: rgba(255, 183, 3, 0.28) !important;
+  color: #fffbeb !important;
+}
+.action-btn:hover:not(:disabled) {
+  background: rgba(251, 133, 0, 0.28) !important;
+  border-color: #ffb703 !important;
+}
+.action-btn.primary {
+  background: linear-gradient(135deg, #ea580c, #f59e0b) !important;
+  border-color: #fde68a !important;
+  color: #fff !important;
+}
+.action-btn.serve {
+  background: linear-gradient(135deg, #dc2626, #f97316) !important;
+  border-color: #fde68a !important;
+  color: #fff !important;
+}
+
+.modal-card,
+.summary-receipt-card {
+  background: linear-gradient(180deg, #2b170d, #1c0f08) !important;
+  border-color: rgba(255, 183, 3, 0.5) !important;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #ea580c, #f59e0b) !important;
+  color: #fff !important;
+}
+
+/* 滑鼠懸停桌上 3D 素材時的跟隨提示標籤 */
+.prop-hover-tip {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(34, 18, 10, 0.92);
+  border: 1.5px solid #ffb703;
+  color: #fffbeb;
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transform: translate(14px, -34px);
+  white-space: nowrap;
 }

@@ -1,11 +1,18 @@
-/**
+﻿/**
  * 臺灣街頭小吃 3D 遊戲系統 - 核心遊戲邏輯與九大攤位頭家互動系統
  * 全介面僅使用 Font Awesome 6 圖示，不使用一般 emoji
  */
 
-import { STALLS, getStallById, getChefStampForCombo, generateOrderForStall } from './stallsData.js';
-import { NightMarket3DScene } from './scene3d.js';
-import { sound } from './sound.js';
+import {
+  STALLS,
+  getStallById,
+  getChefStampForCombo,
+  generateOrderForStall,
+  buildTasteReview,
+  getDailySummaryReport
+} from './stallsData.js?v=24';
+import { NightMarket3DScene } from './scene3d.js?v=37';
+import { sound } from './sound.js?v=24';
 
 const SAVE_KEY = 'tw_street_food_3d_save_v2';
 
@@ -18,9 +25,15 @@ class StreetFoodGame {
     this.isOverview = false;
     this.currentStallId = 'cotton-candy';
 
-    // 各攤位目前的顧客訂單與料理台即時狀態
+    // 各攤位目前的顧客訂單、料理臺即時狀態與熟客老樣子記憶
     this.orders = new Map();
     this.cookStates = new Map();
+    this.regularMemories = new Map();
+
+    // 今日營業進度（每 5 單自動打烊結算，也可隨時手動結算）
+    this.shiftTarget = 5;
+    this.dailyLogs = [];
+    this.isServingTransition = false;
 
     // 初始化所有攤位狀態
     STALLS.forEach((stall) => {
@@ -43,6 +56,10 @@ class StreetFoodGame {
       hudServed: document.getElementById('hud-served'),
       hudCombo: document.getElementById('hud-combo'),
       hudStars: document.getElementById('hud-stars'),
+      hudDayLabel: document.getElementById('hud-day-label'),
+      hudShift: document.getElementById('hud-shift'),
+      gameStage: document.querySelector('.game-stage'),
+      btnCloseDay: document.getElementById('btn-close-day'),
       btnOverview: document.getElementById('btn-overview'),
       btnCultureModal: document.getElementById('btn-culture-modal'),
       btnUpgradeModal: document.getElementById('btn-upgrade-modal'),
@@ -52,6 +69,12 @@ class StreetFoodGame {
       stampOverlay: document.getElementById('stamp-overlay'),
       stampIcon: document.getElementById('stamp-icon'),
       stampTitle: document.getElementById('stamp-title'),
+      reviewOverlay: document.getElementById('review-overlay'),
+      reviewCard: document.getElementById('review-card'),
+      reviewDishTitle: document.getElementById('review-dish-title'),
+      reviewStars: document.getElementById('review-stars'),
+      reviewComment: document.getElementById('review-comment'),
+      reviewMeta: document.getElementById('review-meta'),
       orderPanel: document.getElementById('order-panel'),
       overviewBanner: document.getElementById('overview-banner'),
       overviewQuickActions: document.getElementById('overview-quick-actions'),
@@ -63,7 +86,10 @@ class StreetFoodGame {
       currentStallLevel: document.getElementById('current-stall-level'),
       currentStallPrice: document.getElementById('current-stall-price'),
       currentStallDesc: document.getElementById('current-stall-desc'),
+      customerAvatar: document.getElementById('customer-avatar'),
       customerName: document.getElementById('customer-name'),
+      customerTypeBadge: document.getElementById('customer-type-badge'),
+      btnPeekRegular: document.getElementById('btn-peek-regular'),
       customerMood: document.getElementById('customer-mood'),
       customerQuote: document.getElementById('customer-quote'),
       orderReward: document.getElementById('order-reward'),
@@ -75,14 +101,31 @@ class StreetFoodGame {
       cultureGrid: document.getElementById('culture-grid'),
       upgradeModal: document.getElementById('upgrade-modal'),
       upgradeList: document.getElementById('upgrade-list'),
-      helpModal: document.getElementById('help-modal')
+      helpModal: document.getElementById('help-modal'),
+      dailySummaryModal: document.getElementById('daily-summary-modal'),
+      summaryDayBadge: document.getElementById('summary-day-badge'),
+      summaryStamp: document.getElementById('summary-stamp'),
+      summaryQuote: document.getElementById('summary-quote'),
+      summaryServed: document.getElementById('summary-served'),
+      summaryRate: document.getElementById('summary-rate'),
+      summaryDisasters: document.getElementById('summary-disasters'),
+      summaryEarned: document.getElementById('summary-earned'),
+      summaryHighlights: document.getElementById('summary-highlights'),
+      btnDownloadCert: document.getElementById('btn-download-certificate'),
+      btnNextDay: document.getElementById('btn-next-day')
     };
 
-    // 啟動 3D 夜市引擎
-    this.scene3d = new NightMarket3DScene(this.dom.canvasContainer, (stallId) => {
-      sound.playClick(600);
-      this.selectStall(stallId);
-    });
+    // 啟動 3D 夜市引擎（支援點擊攤位與直接點擊桌上 3D 素材互動）
+    this.scene3d = new NightMarket3DScene(
+      this.dom.canvasContainer,
+      (stallId) => {
+        sound.playClick(600);
+        this.selectStall(stallId);
+      },
+      (stallId, actionType, actionValue) => {
+        this.handlePropAction(stallId, actionType, actionValue);
+      }
+    );
 
     this.renderStallNav();
     this.renderOverviewQuickButtons();
@@ -106,6 +149,7 @@ class StreetFoodGame {
           served: parsed.served ?? 0,
           combo: parsed.combo ?? 0,
           stars: parsed.stars ?? 5.0,
+          day: parsed.day ?? 1,
           levels: parsed.levels ?? {},
           servedByStall: parsed.servedByStall ?? {}
         };
@@ -113,7 +157,7 @@ class StreetFoodGame {
     } catch {
       // 略過讀取錯誤
     }
-    return { money: 100, served: 0, combo: 0, stars: 5.0, levels: {}, servedByStall: {} };
+    return { money: 100, served: 0, combo: 0, stars: 5.0, day: 1, levels: {}, servedByStall: {} };
   }
 
   /** 儲存進度 */
@@ -129,7 +173,7 @@ class StreetFoodGame {
     return this.save.levels[stallId] || 1;
   }
 
-  /** 建立各攤位初始料理台狀態 */
+  /** 建立各攤位初始料理臺狀態 */
   createInitialCookState(stallId) {
     switch (stallId) {
       case 'cotton-candy':
@@ -147,7 +191,7 @@ class StreetFoodGame {
       case 'fried-chicken':
         return { inFryer: false, fryProgress: 0, drained: false, powder: null, cutOption: null };
       case 'tofu-pudding':
-        return { hasPudding: false, base: null, toppings: [] };
+        return { hasPudding: false, scoops: 0, base: null, toppings: [] };
       case 'egg-cake':
         return { hasBatter: false, filling: null, lidClosed: false, bakeProgress: 0, bagged: false };
       case 'bubble-tea':
@@ -231,8 +275,39 @@ class StreetFoodGame {
     // Esc 鍵快速關閉彈窗
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        [this.dom.cultureModal, this.dom.upgradeModal, this.dom.helpModal].forEach((m) => m?.classList.add('hidden'));
+        [this.dom.cultureModal, this.dom.upgradeModal, this.dom.helpModal, this.dom.dailySummaryModal].forEach((m) =>
+          m?.classList.add('hidden')
+        );
       }
+    });
+
+    // 今日收攤結算按鈕
+    this.dom.btnCloseDay?.addEventListener('click', () => {
+      sound.playClosingBell();
+      this.openDailySummary();
+    });
+
+    // 熟客「老樣子」偷看小抄按鈕
+    this.dom.btnPeekRegular?.addEventListener('click', () => {
+      const order = this.orders.get(this.currentStallId);
+      if (!order || !order.isRegularMystery) return;
+      sound.playClick(540);
+      order.peekedHint = true;
+      this.renderOrderCard();
+      this.showToast('偷偷瞄了一眼熟客筆記本！（過關少拿記憶加成）', 'warn', 'fa-solid fa-note-sticky');
+    });
+
+    // 結算單：直接下載分數證書 PNG
+    this.dom.btnDownloadCert?.addEventListener('click', () => {
+      sound.playClick(620);
+      this.downloadScoreCertificate();
+      this.showToast('已下載今日夜市分數證書！', 'success', 'fa-solid fa-award');
+    });
+
+    // 結算單：開張下一天
+    this.dom.btnNextDay?.addEventListener('click', () => {
+      sound.playCashRegister();
+      this.startNextDay();
     });
 
     this.dom.btnOverview.addEventListener('click', () => {
@@ -289,11 +364,159 @@ class StreetFoodGame {
     });
 
     // 點擊背景遮罩關閉彈窗
-    [this.dom.cultureModal, this.dom.upgradeModal, this.dom.helpModal].forEach((backdrop) => {
-      backdrop.addEventListener('click', (e) => {
+    [this.dom.cultureModal, this.dom.upgradeModal, this.dom.helpModal, this.dom.dailySummaryModal].forEach((backdrop) => {
+      backdrop?.addEventListener('click', (e) => {
         if (e.target === backdrop) backdrop.classList.add('hidden');
       });
     });
+  }
+
+  /** 處理玩家直接點擊 3D 攤位桌上的罐子、配料盤與器具 */
+  handlePropAction(stallId, actionType, actionValue) {
+    if (this.isOverview || this.currentStallId !== stallId) {
+      this.selectStall(stallId);
+    }
+    const stall = getStallById(stallId);
+    const state = this.cookStates.get(stallId);
+    if (!stall || !state) return;
+
+    if (stallId === 'cotton-candy') {
+      if (actionType === 'flavor') {
+        const f = stall.flavors.find((x) => x.id === actionValue);
+        if (!f) return;
+        sound.playPowderShake();
+        state.flavor = f;
+        this.showToast(`從糖粉罐倒入「${f.label}」！`, 'success', 'fa-solid fa-jar');
+      } else if (actionType === 'spin') {
+        if (!state.flavor) {
+          sound.playError();
+          this.showToast('請先點右邊的糖粉罐選口味喔！', 'warn', 'fa-solid fa-jar');
+          return;
+        }
+        sound.playSpin();
+        state.size = Math.min(115, state.size + 14);
+        state.isSpinning = true;
+        setTimeout(() => { state.isSpinning = false; this.syncVisual(stallId); }, 280);
+      }
+    } else if (stallId === 'tanghulu') {
+      if (actionType === 'fruit' && state.skewered.length < 3) {
+        const f = stall.fruits.find((x) => x.id === actionValue);
+        if (f) { sound.playPop(); state.skewered.push(f); }
+      } else if (actionType === 'glaze' && state.skewered.length === 3 && !state.glazed) {
+        sound.playSizzle(0.28);
+        state.glazed = true;
+      } else if (actionType === 'chill' && state.glazed && !state.chilled) {
+        sound.playClick(760);
+        state.chilled = true;
+      }
+    } else if (stallId === 'takoyaki') {
+      if (actionType === 'batter' && !state.hasBatter) {
+        sound.playSizzle(0.25); state.hasBatter = true;
+      } else if (actionType === 'octopus' && state.hasBatter && !state.hasOctopus) {
+        sound.playPop(); state.hasOctopus = true;
+      } else if (actionType === 'flip' && state.hasBatter && state.hasOctopus && !state.flipped) {
+        sound.playPop(); state.flipped = true; state.justFlipped = true;
+      } else if (actionType === 'sauce') {
+        if (!state.flipped) {
+          this.showToast('請先用鐵針翻面煎烤，再淋上醬料！', 'warn', 'fa-solid fa-fire');
+        } else {
+          const s = stall.sauces.find((x) => x.id === actionValue);
+          if (s) { sound.playPowderShake(); state.sauce = s; }
+        }
+      }
+    } else if (stallId === 'steak') {
+      if (actionType === 'grill' && !state.onGrill) {
+        sound.playSizzle(0.42); state.onGrill = true;
+      } else if (actionType === 'flip' && state.onGrill && !state.stopped) {
+        sound.playSizzle(0.32); state.stopped = true; state.justFlipped = true;
+      } else if (actionType === 'noodles' && state.onGrill && !state.hasNoodles) {
+        sound.playPop(); state.hasNoodles = true;
+      } else if (actionType === 'egg' && state.onGrill && !state.hasEgg) {
+        sound.playSizzle(0.28); state.hasEgg = true;
+      } else if (actionType === 'sauce') {
+        if (!state.onGrill) {
+          this.showToast('請先把生牛排放上鐵板煎烤再淋醬！', 'warn', 'fa-solid fa-fire');
+        } else {
+          const s = stall.sauces.find((x) => x.id === actionValue);
+          if (s) { sound.playSizzle(0.32); state.sauce = s; }
+        }
+      }
+    } else if (stallId === 'noodles') {
+      if (actionType === 'noodle' && !state.inPot && !state.inBowl) {
+        const n = stall.noodleTypes.find((x) => x.id === actionValue);
+        if (n) { sound.playLadleSplash(); state.noodleType = n; state.inPot = true; }
+      } else if (actionType === 'scoop' && state.inPot && !state.inBowl) {
+        sound.playLadleSplash(); state.inPot = false; state.inBowl = true;
+      } else if (actionType === 'broth' && state.inBowl && !state.hasBroth) {
+        sound.playLadleSplash(); state.hasBroth = true;
+      } else if (actionType === 'topping' && state.inBowl && !state.toppings.includes(actionValue)) {
+        sound.playPop(); state.toppings.push(actionValue);
+      }
+    } else if (stallId === 'stinky-tofu') {
+      if (actionType === 'fry' && !state.inFryer && !state.plated) {
+        sound.playDeepFry(0.5); state.inFryer = true;
+      } else if (actionType === 'plate' && state.inFryer && !state.plated) {
+        sound.playClick(620); state.inFryer = false; state.plated = true;
+      } else if (actionType === 'spice' && state.plated) {
+        const sp = stall.spiceLevels.find((x) => x.id === actionValue);
+        if (sp) { sound.playClick(600); state.spice = sp; }
+      } else if (actionType === 'kimchi' && state.plated && !state.hasKimchi) {
+        sound.playPop(); state.hasKimchi = true;
+      }
+    } else if (stallId === 'fried-chicken') {
+      if (actionType === 'fry' && !state.inFryer && !state.drained) {
+        sound.playDeepFry(0.55); state.inFryer = true;
+      } else if (actionType === 'drain' && state.inFryer && !state.drained) {
+        sound.playClick(620); state.inFryer = false; state.drained = true;
+      } else if (actionType === 'powder' && state.drained) {
+        const pw = stall.powders.find((x) => x.id === actionValue);
+        if (pw) { sound.playPowderShake(); state.powder = pw; }
+      } else if (actionType === 'cut' && state.drained) {
+        const co = stall.cutOptions.find((x) => x.id === actionValue);
+        if (co) { sound.playClick(640); state.cutOption = co; }
+      }
+    } else if (stallId === 'tofu-pudding') {
+      if (actionType === 'scoop' && (state.scoops || 0) < 5) {
+        sound.playLadleSplash();
+        state.scoops = (state.scoops || 0) + 1;
+        state.hasPudding = true;
+        state.justScooped = true;
+      } else if (actionType === 'base' && state.hasPudding) {
+        const b = stall.bases.find((x) => x.id === actionValue);
+        if (b) { sound.playLadleSplash(); state.base = b; }
+      } else if (actionType === 'topping' && state.hasPudding && !state.toppings.includes(actionValue)) {
+        sound.playPop(); state.toppings.push(actionValue);
+      }
+    } else if (stallId === 'egg-cake') {
+      if (actionType === 'batter' && !state.hasBatter) {
+        sound.playLadleSplash(); state.hasBatter = true;
+      } else if (actionType === 'filling' && state.hasBatter && !state.lidClosed && !state.bagged) {
+        const fl = stall.fillings.find((x) => x.id === actionValue);
+        if (fl) { sound.playPop(); state.filling = fl; }
+      } else if (actionType === 'toggleLid' && state.hasBatter) {
+        if (!state.lidClosed && !state.bagged) {
+          sound.playSizzle(0.32); state.lidClosed = true;
+        } else if (state.lidClosed) {
+          sound.playPop(); state.lidClosed = false; state.bagged = true;
+        }
+      }
+    } else if (stallId === 'bubble-tea') {
+      if (actionType === 'pearls' && !state.hasPearls) {
+        sound.playPop(); state.hasPearls = true;
+      } else if (actionType === 'tea') {
+        const t = stall.teas.find((x) => x.id === actionValue);
+        if (t) { sound.playLadleSplash(); state.tea = t; }
+      } else if (actionType === 'ice') {
+        const ic = stall.iceLevels.find((x) => x.id === actionValue);
+        if (ic) { sound.playClick(640); state.ice = ic; }
+      } else if (actionType === 'shake' && state.hasPearls && state.tea && state.ice && !state.shaken) {
+        sound.playSpin(); state.shaken = true; state.justShaken = true;
+      }
+    }
+
+    this.syncVisual(stallId);
+    this.renderOrderCard();
+    this.renderControlDock();
   }
 
   /** 切換到夜市全景視角 */
@@ -330,6 +553,12 @@ class StreetFoodGame {
     this.dom.hudServed.textContent = `${this.save.served}`;
     this.dom.hudCombo.textContent = `x${this.save.combo}`;
     this.dom.hudStars.textContent = this.save.stars.toFixed(1);
+    if (this.dom.hudDayLabel) {
+      this.dom.hudDayLabel.textContent = `第${this.save.day || 1}天`;
+    }
+    if (this.dom.hudShift) {
+      this.dom.hudShift.textContent = `${this.dailyLogs.length}/${this.shiftTarget}`;
+    }
   }
 
   /** 顯示浮動遊戲提示（使用 Font Awesome） */
@@ -372,6 +601,21 @@ class StreetFoodGame {
     if (!order) return;
 
     this.dom.customerName.textContent = order.customerName;
+    if (this.dom.customerAvatar && order.customerAvatar) {
+      this.dom.customerAvatar.innerHTML = `<i class="${order.customerAvatar}"></i>`;
+    }
+    if (this.dom.customerTypeBadge) {
+      if (order.customerBadge) {
+        this.dom.customerTypeBadge.textContent = order.customerBadge;
+        this.dom.customerTypeBadge.className = `customer-type-badge type-${order.customerType || 'normal'}`;
+      } else {
+        this.dom.customerTypeBadge.className = 'customer-type-badge hidden';
+      }
+    }
+    if (this.dom.btnPeekRegular) {
+      const showPeek = Boolean(order.isRegularMystery && !order.peekedHint);
+      this.dom.btnPeekRegular.classList.toggle('hidden', !showPeek);
+    }
     if (this.dom.customerQuote) {
       this.dom.customerQuote.textContent = order.customerQuote || '頭家，來一份招牌小吃！';
     }
@@ -530,7 +774,7 @@ class StreetFoodGame {
         const has = state.toppings.includes(t.id);
         return `<span class="req-chip ${has ? 'matched' : ''}"><i class="${t.icon}"></i> ${t.label}</span>`;
       }).join('');
-      statusHtml = `碗內狀態：<strong>${state.hasPudding ? '已舀入豆花' : '空碗'}</strong>｜湯底：<strong>${state.base ? state.base.label : '未加湯底'}</strong>`;
+      statusHtml = `碗內狀態：<strong>${state.hasPudding ? `已舀 ${state.scoops || 1} 匙滑嫩豆花` : '空碗'}</strong>｜湯底：<strong>${state.base ? state.base.label : '未加湯底'}</strong>`;
     } else if (stallId === 'egg-cake') {
       const fOk = state.filling?.id === order.filling.id;
       const bOk = state.bagged && state.bakeProgress >= order.targetMin && state.bakeProgress <= order.targetMax;
@@ -567,6 +811,14 @@ class StreetFoodGame {
         </span>
       `;
       statusHtml = `手搖進度：<strong>${state.shaken ? '已搖勻出杯！' : '調配飲品中'}</strong>`;
+    }
+
+    if (order.isRegularMystery && !order.peekedHint) {
+      chipsHtml = `
+        <span class="req-chip mystery-chip">
+          <i class="fa-solid fa-user-secret"></i> 熟客「老樣子」神秘配方（靠記憶做可拿雙倍小費！）
+        </span>
+      `;
     }
 
     this.dom.orderRequirements.innerHTML = chipsHtml;
@@ -611,522 +863,11 @@ class StreetFoodGame {
       return b;
     };
 
-    if (stall.id === 'cotton-candy') {
-      this.dom.dockHintText.textContent = '1. 選擇指定糖粉 → 2. 連點「捲動糖絲」至綠色區間 → 3. 交付客人！';
-      stall.flavors.forEach((f) => {
-        addBtn(
-          `<span class="color-dot" style="background:${f.hex}"></span> ${f.label}`,
-          state.flavor?.id === f.id ? 'selected' : '',
-          () => {
-            sound.playClick(560);
-            state.flavor = f;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          }
-        );
-      });
-      addBtn(
-        '<i class="fa-solid fa-arrows-spin"></i> 捲動糖絲 (+14%)',
-        'primary',
-        () => {
-          if (!state.flavor) {
-            this.showToast('請先選擇一種糖粉口味！', 'warn', 'fa-solid fa-triangle-exclamation');
-            return;
-          }
-          sound.playSpin();
-          state.size = Math.min(115, state.size + 14);
-          state.isSpinning = true;
-          this.syncVisual(stall.id);
-          setTimeout(() => {
-            state.isSpinning = false;
-            this.syncVisual(stall.id);
-          }, 300);
-          this.renderOrderCard();
-        }
-      );
-    } else if (stall.id === 'tanghulu') {
-      this.dom.dockHintText.textContent = '1. 依順序串上 3 顆水果 → 2. 裹熱麥芽糖 → 3. 冰鎮脆化 → 4. 交付客人！';
-      stall.fruits.forEach((f) => {
-        addBtn(
-          `<span class="color-dot" style="background:${f.hex}"></span> 串${f.label}`,
-          '',
-          () => {
-            if (state.skewered.length >= 3) return;
-            sound.playPop();
-            state.skewered.push(f);
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          state.skewered.length >= 3 || state.glazed
-        );
-      });
-      addBtn(
-        '<i class="fa-solid fa-droplet"></i> 裹熱麥芽糖',
-        state.glazed ? 'selected' : 'primary',
-        () => {
-          sound.playSizzle(0.2);
-          state.glazed = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        state.skewered.length < 3 || state.glazed
-      );
-      addBtn(
-        '<i class="fa-solid fa-snowflake"></i> 冰鎮定型',
-        state.chilled ? 'selected' : 'primary',
-        () => {
-          sound.playClick(760);
-          state.chilled = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.glazed || state.chilled
-      );
-    } else if (stall.id === 'takoyaki') {
-      this.dom.dockHintText.textContent = '1. 倒麵糊 → 2. 加章魚塊 → 3. 煎至半熟按翻面 → 4. 淋指定醬汁出餐！';
-      addBtn(
-        '<i class="fa-solid fa-fill-drip"></i> 倒入麵糊',
-        state.hasBatter ? 'selected' : 'primary',
-        () => {
-          sound.playSizzle(0.25);
-          state.hasBatter = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        state.hasBatter
-      );
-      addBtn(
-        '<i class="fa-solid fa-circle-dot"></i> 加章魚塊',
-        state.hasOctopus ? 'selected' : 'primary',
-        () => {
-          sound.playPop();
-          state.hasOctopus = true;
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.hasBatter || state.hasOctopus
-      );
-      addBtn(
-        '<i class="fa-solid fa-arrows-rotate"></i> 翻面煎烤',
-        state.flipped ? 'selected' : 'primary',
-        () => {
-          sound.playPop();
-          state.flipped = true;
-          state.justFlipped = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.hasOctopus || state.flipped
-      );
-      stall.sauces.forEach((s) => {
-        addBtn(
-          `<span class="color-dot" style="background:${s.hex}"></span> ${s.label}`,
-          state.sauce?.id === s.id ? 'selected' : '',
-          () => {
-            sound.playClick(640);
-            state.sauce = s;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.flipped
-        );
-      });
-    } else if (stall.id === 'steak') {
-      this.dom.dockHintText.textContent = '1. 牛排下鐵板 → 2. 到達目標熟度按「翻面定型」 → 3. 加麵與蛋 → 4. 淋醬出餐！';
-      addBtn(
-        '<i class="fa-solid fa-fire"></i> 下鐵板煎烤',
-        state.onGrill ? 'selected' : 'primary',
-        () => {
-          sound.playSizzle(0.4);
-          state.onGrill = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        state.onGrill
-      );
-      addBtn(
-        '<i class="fa-solid fa-hand"></i> 翻面定型（停火）',
-        state.stopped ? 'selected' : 'primary',
-        () => {
-          sound.playSizzle(0.32);
-          state.stopped = true;
-          state.justFlipped = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.onGrill || state.stopped
-      );
-      addBtn(
-        '<i class="fa-solid fa-bacon"></i> 加鐵板麵',
-        state.hasNoodles ? 'selected' : '',
-        () => {
-          sound.playPop();
-          state.hasNoodles = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.onGrill || state.hasNoodles
-      );
-      addBtn(
-        '<i class="fa-solid fa-egg"></i> 打荷包蛋',
-        state.hasEgg ? 'selected' : '',
-        () => {
-          sound.playSizzle(0.22);
-          state.hasEgg = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.onGrill || state.hasEgg
-      );
-      stall.sauces.forEach((s) => {
-        addBtn(
-          `<span class="color-dot" style="background:${s.hex}"></span> ${s.label}`,
-          state.sauce?.id === s.id ? 'selected' : '',
-          () => {
-            sound.playSizzle(0.3);
-            state.sauce = s;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.onGrill
-        );
-      });
-    } else if (stall.id === 'noodles') {
-      this.dom.dockHintText.textContent = '1. 選麵條下鍋 → 2. 達綠色 Q 彈區間按「撈起裝碗」 → 3. 加高湯與指定配料！';
-      stall.noodleTypes.forEach((nt) => {
-        addBtn(
-          `<i class="fa-solid fa-wheat-awn"></i> 下${nt.label}`,
-          state.noodleType?.id === nt.id ? 'selected' : 'primary',
-          () => {
-            sound.playSizzle(0.24);
-            state.noodleType = nt;
-            state.inPot = true;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          state.inPot || state.inBowl
-        );
-      });
-      addBtn(
-        '<i class="fa-solid fa-arrow-up-from-water-pump"></i> 撈起裝碗',
-        state.inBowl ? 'selected' : 'primary',
-        () => {
-          sound.playPop();
-          state.inPot = false;
-          state.inBowl = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.inPot
-      );
-      addBtn(
-        '<i class="fa-solid fa-mug-saucer"></i> 淋肉燥高湯',
-        state.hasBroth ? 'selected' : '',
-        () => {
-          sound.playLadleSplash();
-          state.hasBroth = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.inBowl || state.hasBroth
-      );
-      stall.toppings.forEach((tp) => {
-        const added = state.toppings.includes(tp.id);
-        addBtn(
-          `<i class="${tp.icon}"></i> 加${tp.label}`,
-          added ? 'selected' : '',
-          () => {
-            if (added) return;
-            sound.playPop();
-            state.toppings.push(tp.id);
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.inBowl || added
-        );
-      });
-    } else if (stall.id === 'stinky-tofu') {
-      this.dom.dockHintText.textContent = '1. 臭豆腐下油鍋 → 2. 炸至綠色酥脆區間起鍋裝盤 → 3. 戳洞淋指定醬汁 + 夾泡菜！';
-      addBtn(
-        '<i class="fa-solid fa-fire"></i> 下油鍋酥炸',
-        state.inFryer ? 'selected' : 'primary',
-        () => {
-          sound.playDeepFry(0.55);
-          state.inFryer = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        state.inFryer || state.plated
-      );
-      addBtn(
-        '<i class="fa-solid fa-utensils"></i> 起鍋裝盤',
-        state.plated ? 'selected' : 'primary',
-        () => {
-          sound.playPop();
-          state.inFryer = false;
-          state.plated = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.inFryer
-      );
-      stall.spiceLevels.forEach((sp) => {
-        addBtn(
-          `<span class="color-dot" style="background:${sp.hex}"></span> 戳洞加${sp.label}`,
-          state.spice?.id === sp.id ? 'selected' : '',
-          () => {
-            sound.playClick(620);
-            state.spice = sp;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.plated
-        );
-      });
-      addBtn(
-        '<i class="fa-solid fa-leaf"></i> 夾滿臺式泡菜',
-        state.hasKimchi ? 'selected' : '',
-        () => {
-          sound.playPop();
-          state.hasKimchi = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.plated || state.hasKimchi
-      );
-    } else if (stall.id === 'fried-chicken') {
-      this.dom.dockHintText.textContent = '1. 雞排下油鍋 → 2. 炸至黃金酥脆撈起瀝油 → 3. 撒指定調味粉 → 4. 依需求切或不切！';
-      addBtn(
-        '<i class="fa-solid fa-fire-flame-curved"></i> 下鍋酥炸雞排',
-        state.inFryer ? 'selected' : 'primary',
-        () => {
-          sound.playDeepFry(0.6);
-          state.inFryer = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        state.inFryer || state.drained
-      );
-      addBtn(
-        '<i class="fa-solid fa-arrow-up"></i> 撈起瀝油',
-        state.drained ? 'selected' : 'primary',
-        () => {
-          sound.playPop();
-          state.inFryer = false;
-          state.drained = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.inFryer
-      );
-      stall.powders.forEach((p) => {
-        addBtn(
-          `<span class="color-dot" style="background:${p.hex}"></span> 撒${p.label}`,
-          state.powder?.id === p.id ? 'selected' : '',
-          () => {
-            sound.playPowderShake();
-            state.powder = p;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.drained
-        );
-      });
-      stall.cutOptions.forEach((c) => {
-        addBtn(
-          `<i class="fa-solid fa-scissors"></i> ${c.label}`,
-          state.cutOption?.id === c.id ? 'selected' : '',
-          () => {
-            sound.playClick(660);
-            state.cutOption = c;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.drained
-        );
-      });
-    } else if (stall.id === 'tofu-pudding') {
-      this.dom.dockHintText.textContent = '1. 從木桶舀入滑嫩豆花 → 2. 淋上指定糖水或豆漿 → 3. 加上客人指定的配料！';
-      addBtn(
-        '<i class="fa-solid fa-spoon"></i> 木桶舀豆花',
-        state.hasPudding ? 'selected' : 'primary',
-        () => {
-          sound.playLadleSplash();
-          state.hasPudding = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        state.hasPudding
-      );
-      stall.bases.forEach((b) => {
-        addBtn(
-          `<span class="color-dot" style="background:${b.hex}"></span> ${b.label}`,
-          state.base?.id === b.id ? 'selected' : '',
-          () => {
-            sound.playClick(580);
-            state.base = b;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.hasPudding
-        );
-      });
-      stall.toppings.forEach((tp) => {
-        const added = state.toppings.includes(tp.id);
-        addBtn(
-          `<i class="${tp.icon}"></i> 加${tp.label}`,
-          added ? 'selected' : '',
-          () => {
-            if (added) return;
-            sound.playPop();
-            state.toppings.push(tp.id);
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.hasPudding || added
-        );
-      });
-    } else if (stall.id === 'egg-cake') {
-      this.dom.dockHintText.textContent = '1. 倒入蛋香麵糊 → 2. 加指定內餡 → 3. 蓋模烘烤至綠色區間 → 4. 掀蓋裝袋出餐！';
-      addBtn(
-        '<i class="fa-solid fa-fill-drip"></i> 倒入蛋香麵糊',
-        state.hasBatter ? 'selected' : 'primary',
-        () => {
-          sound.playLadleSplash();
-          state.hasBatter = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        state.hasBatter
-      );
-      stall.fillings.forEach((f) => {
-        addBtn(
-          `<span class="color-dot" style="background:${f.hex}"></span> ${f.label}`,
-          state.filling?.id === f.id ? 'selected' : '',
-          () => {
-            sound.playPop();
-            state.filling = f;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.hasBatter || state.lidClosed || state.bagged
-        );
-      });
-      addBtn(
-        '<i class="fa-solid fa-fire"></i> 蓋模翻轉烘烤',
-        state.lidClosed ? 'selected' : 'primary',
-        () => {
-          sound.playSizzle(0.32);
-          state.lidClosed = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.filling || state.lidClosed || state.bagged
-      );
-      addBtn(
-        '<i class="fa-solid fa-bag-shopping"></i> 掀蓋裝紙袋',
-        state.bagged ? 'selected' : 'primary',
-        () => {
-          sound.playPop();
-          state.lidClosed = false;
-          state.bagged = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.lidClosed
-      );
-    } else if (stall.id === 'bubble-tea') {
-      this.dom.dockHintText.textContent = '1. 加黑糖珍珠 → 2. 倒指定茶底 → 3. 選冰塊 → 4. 強力手搖封膜出杯！';
-      addBtn(
-        '<i class="fa-solid fa-braille"></i> 加黑糖珍珠',
-        state.hasPearls ? 'selected' : 'primary',
-        () => {
-          sound.playPop();
-          state.hasPearls = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        state.hasPearls
-      );
-      stall.teas.forEach((t) => {
-        addBtn(
-          `<span class="color-dot" style="background:${t.hex}"></span> ${t.label}`,
-          state.tea?.id === t.id ? 'selected' : '',
-          () => {
-            sound.playClick(560);
-            state.tea = t;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.hasPearls
-        );
-      });
-      stall.iceLevels.forEach((ice) => {
-        addBtn(
-          `<i class="fa-solid fa-cubes"></i> ${ice.label}`,
-          state.ice?.id === ice.id ? 'selected' : '',
-          () => {
-            sound.playClick(680);
-            state.ice = ice;
-            this.syncVisual(stall.id);
-            this.renderOrderCard();
-            this.renderControlDock();
-          },
-          !state.tea
-        );
-      });
-      addBtn(
-        '<i class="fa-solid fa-hand-fist"></i> 強力手搖',
-        state.shaken ? 'selected' : 'primary',
-        () => {
-          sound.playSpin();
-          state.shaken = true;
-          state.justShaken = true;
-          this.syncVisual(stall.id);
-          this.renderOrderCard();
-          this.renderControlDock();
-        },
-        !state.ice || state.shaken
-      );
-    }
+    this.dom.dockHintText.textContent = '請直接點擊 3D 檯面上的罐子、配料盤與器具完成料理！';
 
-    // 分隔線與共用「重做」「交付出餐」按鈕
     const divider = document.createElement('span');
-    divider.className = 'dock-divider';
-    box.appendChild(divider);
+    // 已精簡控制臺：移除空分隔線，直接渲染重做與交付出餐
+    void divider;
 
     addBtn('<i class="fa-solid fa-trash-can"></i> 重做', 'danger', () => {
       sound.playClick(340);
@@ -1142,7 +883,7 @@ class StreetFoodGame {
     });
   }
 
-  /** 即時評估目前料理台是否已達成顧客訂單條件 */
+  /** 即時評估目前料理臺是否已達成顧客訂單條件 */
   evaluateOrder(stallId) {
     const order = this.orders.get(stallId);
     const state = this.cookStates.get(stallId);
@@ -1228,55 +969,362 @@ class StreetFoodGame {
     return { ok, failReason };
   }
 
-  /** 驗證目前攤位的餐點是否符合顧客訂單並結算獎金 */
+  /** 詳細評估目前料理狀態（支援「只要有動工即可硬出餐」並分析失誤標籤） */
+  evaluateOrderDetailed(stallId) {
+    const order = this.orders.get(stallId);
+    const state = this.cookStates.get(stallId);
+    const base = this.evaluateOrder(stallId);
+    if (!order || !state) {
+      return { hasStarted: false, isPerfect: false, issueTags: ['missing'], failReason: base.failReason };
+    }
+
+    let hasStarted = false;
+    const issueTags = [];
+
+    if (stallId === 'cotton-candy') {
+      hasStarted = Boolean(state.flavor || state.size > 0);
+      if (state.flavor?.id !== order.flavor.id) issueTags.push('wrongFlavor');
+      if (state.size < order.targetMin) issueTags.push('raw');
+      else if (state.size > order.targetMax) issueTags.push('oversized');
+    } else if (stallId === 'tanghulu') {
+      hasStarted = state.skewered.length > 0 || state.glazed || state.chilled;
+      const seqOk =
+        state.skewered.length === 3 &&
+        state.skewered.every((f, idx) => f.id === order.sequence[idx].id);
+      if (!seqOk) issueTags.push('wrongFlavor');
+      if (!state.glazed || !state.chilled) issueTags.push('missing');
+    } else if (stallId === 'takoyaki') {
+      hasStarted = Boolean(state.hasBatter || state.hasOctopus || state.cookProgress > 0);
+      if (!state.hasBatter || !state.hasOctopus) issueTags.push('missing');
+      if (!state.flipped || state.cookProgress < 55) issueTags.push('raw');
+      else if (state.cookProgress > 94) issueTags.push('burnt');
+      if (state.sauce?.id !== order.sauce.id) issueTags.push('wrongFlavor');
+    } else if (stallId === 'steak') {
+      hasStarted = Boolean(state.onGrill || state.hasNoodles || state.hasEgg);
+      if (state.donenessProgress < order.doneness.min) issueTags.push('raw');
+      else if (state.donenessProgress > order.doneness.max) issueTags.push('burnt');
+      if (!state.hasNoodles || !state.hasEgg) issueTags.push('missing');
+      if (state.sauce?.id !== order.sauce.id) issueTags.push('wrongFlavor');
+    } else if (stallId === 'noodles') {
+      hasStarted = Boolean(state.noodleType || state.inPot || state.inBowl);
+      const topOk =
+        state.toppings.length === order.requiredToppings.length &&
+        order.requiredToppings.every((t) => state.toppings.includes(t.id));
+      if (!state.inBowl || state.boilProgress < 65) issueTags.push('raw');
+      else if (state.boilProgress > 98) issueTags.push('burnt');
+      if (state.noodleType?.id !== order.noodleType.id || !topOk) issueTags.push('wrongFlavor');
+      if (!state.hasBroth) issueTags.push('missing');
+    } else if (stallId === 'stinky-tofu') {
+      hasStarted = Boolean(state.inFryer || state.plated || state.fryProgress > 0);
+      if (!state.plated || state.fryProgress < order.targetMin) issueTags.push('raw');
+      else if (state.fryProgress > order.targetMax) issueTags.push('burnt');
+      if (state.spice?.id !== order.spice.id) issueTags.push('wrongFlavor');
+      if (!state.hasKimchi) issueTags.push('missing');
+    } else if (stallId === 'fried-chicken') {
+      hasStarted = Boolean(state.inFryer || state.drained || state.fryProgress > 0);
+      if (!state.drained || state.fryProgress < order.targetMin) issueTags.push('raw');
+      else if (state.fryProgress > order.targetMax) issueTags.push('burnt');
+      if (state.powder?.id !== order.powder.id || state.cutOption?.id !== order.cutOption.id) {
+        issueTags.push('wrongFlavor');
+      }
+    } else if (stallId === 'tofu-pudding') {
+      hasStarted = Boolean(state.hasPudding || state.base || state.toppings.length > 0);
+      const topOk =
+        state.toppings.length === order.requiredToppings.length &&
+        order.requiredToppings.every((t) => state.toppings.includes(t.id));
+      if (!state.hasPudding) issueTags.push('missing');
+      if (state.base?.id !== order.base.id || !topOk) issueTags.push('wrongFlavor');
+    } else if (stallId === 'egg-cake') {
+      hasStarted = Boolean(state.hasBatter || state.filling || state.bakeProgress > 0);
+      if (!state.bagged || state.bakeProgress < order.targetMin) issueTags.push('raw');
+      else if (state.bakeProgress > order.targetMax) issueTags.push('burnt');
+      if (state.filling?.id !== order.filling.id) issueTags.push('wrongFlavor');
+    } else if (stallId === 'bubble-tea') {
+      hasStarted = Boolean(state.hasPearls || state.tea || state.ice);
+      if (!state.hasPearls || !state.shaken) issueTags.push('missing');
+      if (state.tea?.id !== order.tea.id || state.ice?.id !== order.ice.id) issueTags.push('wrongFlavor');
+    }
+
+    return {
+      hasStarted,
+      isPerfect: base.ok,
+      issueTags,
+      failReason: base.failReason
+    };
+  }
+
+  /** 驗證目前攤位的餐點並結算獎金（支援硬出餐＋爆笑評語） */
   serveCurrentOrder() {
+    if (this.isServingTransition) return;
     const stallId = this.currentStallId;
     const order = this.orders.get(stallId);
-    const { ok, failReason } = this.evaluateOrder(stallId);
+    const { hasStarted, isPerfect, issueTags, failReason } = this.evaluateOrderDetailed(stallId);
 
-    if (ok) {
+    if (!hasStarted) {
+      sound.playError();
+      this.showToast('頭家，客人的碗／鍋子還是空的啦！先動手做吧', 'error', 'fa-solid fa-triangle-exclamation');
+      return;
+    }
+
+    this.isServingTransition = true;
+
+    // 記住此攤位最近一次非神秘單配方，供未來熟客「老樣子」考驗使用
+    if (!order.isRegularMystery) {
+      this.regularMemories.set(stallId, { ...order });
+    }
+
+    const review = buildTasteReview(isPerfect, issueTags, order);
+    const stall = getStallById(stallId);
+    let earned = 0;
+
+    if (isPerfect) {
       sound.playCashRegister();
       this.save.combo += 1;
       this.save.served += 1;
       this.save.servedByStall[stallId] = (this.save.servedByStall[stallId] || 0) + 1;
-      const tipBonus = Math.round((order.patience / order.maxPatience) * 20) + Math.min(this.save.combo * 5, 50);
-      const earned = order.reward + tipBonus;
+
+      const baseTip = Math.round((order.patience / order.maxPatience) * 20) + Math.min(this.save.combo * 5, 50);
+      const regularBonus = order.isRegularMystery && !order.peekedHint ? 2.0 : 1.0;
+      const tipBonus = Math.round(baseTip * (order.tipMult || 1.0) * regularBonus);
+      earned = order.reward + tipBonus;
+
       this.save.money += earned;
       this.save.stars = Math.min(5.0, this.save.stars + 0.05);
-      this.persistSave();
-
+      this.triggerScreenShake(false);
       this.scene3d.triggerSuccessEffect(stallId);
       this.showChefStamp(this.save.combo);
       this.showToast(
-        `完美出餐！獲得 NT$ ${earned}（含小費與連擊 +${tipBonus}）`,
+        `完美出餐！實收 NT$ ${earned}（含小費與連擊 +${tipBonus}）`,
         'success',
         'fa-solid fa-coins'
       );
-
-      this.updateHUD();
-      // HUD 資金與連擊彈跳回饋
-      [this.dom.hudMoney?.parentElement, this.dom.hudCombo?.parentElement].forEach((pill) => {
-        if (!pill) return;
-        pill.classList.remove('stat-bump');
-        void pill.offsetWidth;
-        pill.classList.add('stat-bump');
-      });
-      // 保留 0.85 秒讓玩家欣賞剛出爐的 3D 美食特寫，再切換下一位顧客
-      setTimeout(() => {
-        this.cookStates.set(stallId, this.createInitialCookState(stallId));
-        this.orders.set(stallId, generateOrderForStall(stallId, this.getStallLevel(stallId)));
-        this.syncVisual(stallId);
-        if (this.currentStallId === stallId) {
-          this.renderOrderCard();
-          this.renderControlDock();
-        }
-      }, 850);
     } else {
-      sound.playError();
+      // 硬出餐：照樣收部分餐費，但連擊歸零並扣名聲，且播放滑稽音效與毒舌評語
+      sound.playDisaster();
       this.save.combo = 0;
-      this.updateHUD();
-      this.showToast(failReason, 'error', 'fa-solid fa-circle-xmark');
+      this.save.served += 1;
+      const ratio = review.stars >= 3.0 ? 0.65 : review.stars >= 2.0 ? 0.4 : 0.2;
+      earned = Math.max(10, Math.round(order.reward * ratio));
+      this.save.money += earned;
+      this.save.stars = Math.max(1.0, Number((this.save.stars - (review.stars <= 2.0 ? 0.15 : 0.05)).toFixed(2)));
+      this.triggerScreenShake(true);
+      this.showToast(
+        `${review.dishTitle}！${failReason}（客人勉強付了 NT$ ${earned}）`,
+        'warn',
+        'fa-solid fa-face-dizzy'
+      );
     }
+
+    this.dailyLogs.push({
+      stallName: stall.shortName,
+      customerName: order.customerName,
+      dishTitle: review.dishTitle,
+      comment: review.comment,
+      stars: review.stars,
+      tier: review.tier,
+      earned
+    });
+
+    this.persistSave();
+    this.updateHUD();
+    this.showTasteReview(review, order.customerName, earned);
+
+    // HUD 資金與連擊彈跳回饋
+    [this.dom.hudMoney?.parentElement, this.dom.hudCombo?.parentElement].forEach((pill) => {
+      if (!pill) return;
+      pill.classList.remove('stat-bump');
+      void pill.offsetWidth;
+      pill.classList.add('stat-bump');
+    });
+
+    // 保留 1.25 秒讓玩家欣賞 3D 美食與試吃幹話評語
+    setTimeout(() => {
+      this.isServingTransition = false;
+      this.cookStates.set(stallId, this.createInitialCookState(stallId));
+      const memory = this.regularMemories.get(stallId) || null;
+      this.orders.set(stallId, generateOrderForStall(stallId, this.getStallLevel(stallId), memory));
+      this.syncVisual(stallId);
+      if (this.currentStallId === stallId) {
+        this.renderOrderCard();
+        this.renderControlDock();
+      }
+
+      if (this.dailyLogs.length >= this.shiftTarget) {
+        sound.playClosingBell();
+        this.openDailySummary();
+      }
+    }, 1250);
+  }
+
+  /** 顯示顧客試吃一口後的即時幹話評語氣泡卡 */
+  showTasteReview(review, customerName, earned) {
+    if (!this.dom.reviewOverlay || !this.dom.reviewCard) return;
+    const filled = Math.round(review.stars);
+    const starsStr = '★'.repeat(filled) + '☆'.repeat(5 - filled) + ` ${review.stars.toFixed(1)}`;
+
+    this.dom.reviewCard.className = `review-card tier-${review.tier}`;
+    this.dom.reviewDishTitle.textContent = review.dishTitle;
+    this.dom.reviewStars.textContent = starsStr;
+    this.dom.reviewComment.textContent = `「${review.comment}」`;
+    this.dom.reviewMeta.textContent = `${customerName}・實付 NT$ ${earned}`;
+
+    this.dom.reviewOverlay.classList.remove('hidden');
+    clearTimeout(this.reviewTimer);
+    this.reviewTimer = setTimeout(() => {
+      this.dom.reviewOverlay.classList.add('hidden');
+    }, 2200);
+  }
+
+  /** 開啟今日夜市打烊結算單 */
+  openDailySummary() {
+    const servedCount = this.dailyLogs.length;
+    const perfectCount = this.dailyLogs.filter((l) => l.tier === 'perfect').length;
+    const disasterCount = this.dailyLogs.filter((l) => l.tier === 'disaster').length;
+    const totalEarned = this.dailyLogs.reduce((acc, l) => acc + l.earned, 0);
+    const avgStars = servedCount > 0 ? this.dailyLogs.reduce((acc, l) => acc + l.stars, 0) / servedCount : 5.0;
+
+    const report = getDailySummaryReport({
+      servedCount,
+      perfectCount,
+      disasterCount,
+      totalEarned,
+      avgStars
+    });
+
+    this.dom.summaryDayBadge.textContent = `第 ${this.save.day || 1} 天營業報告`;
+    this.dom.summaryStamp.textContent = report.stamp;
+    this.dom.summaryQuote.textContent = `「${report.summaryQuote}」`;
+    this.dom.summaryServed.textContent = `${servedCount} 份`;
+    this.dom.summaryRate.textContent = `${report.perfectRate}%`;
+    this.dom.summaryDisasters.textContent = `${disasterCount} 份`;
+    this.dom.summaryEarned.textContent = `NT$ ${totalEarned.toLocaleString()}`;
+
+    if (servedCount === 0) {
+      this.dom.summaryHighlights.innerHTML = `<li class="empty-log">今天還沒開張接單喔，快去挑一個攤位大顯身手！</li>`;
+    } else {
+      this.dom.summaryHighlights.innerHTML = this.dailyLogs
+        .map(
+          (log) => `
+          <li class="highlight-item tier-${log.tier}">
+            <div class="hi-top">
+              <strong>[${log.stallName}] ${log.dishTitle}</strong>
+              <span>★${log.stars.toFixed(1)}・+NT$ ${log.earned}</span>
+            </div>
+            <p>${log.customerName}：「${log.comment}」</p>
+          </li>
+        `
+        )
+        .join('');
+    }
+
+    this.dom.dailySummaryModal?.classList.remove('hidden');
+  }
+
+  /** 產生可複製發 Threads/IG 的戰績文字 */
+  /** 生成並直接下載「臺灣夜市大頭家」分數證書 PNG */
+  downloadScoreCertificate() {
+    const servedCount = this.dailyLogs.length;
+    const perfectCount = this.dailyLogs.filter((l) => l.tier === 'perfect').length;
+    const disasterCount = this.dailyLogs.filter((l) => l.tier === 'disaster').length;
+    const totalEarned = this.dailyLogs.reduce((acc, l) => acc + l.earned, 0);
+    const avgStars = servedCount > 0 ? this.dailyLogs.reduce((acc, l) => acc + l.stars, 0) / servedCount : 5.0;
+    const report = getDailySummaryReport({ servedCount, perfectCount, disasterCount, totalEarned, avgStars });
+    const day = this.save.day || 1;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 800;
+    const ctx = canvas.getContext('2d');
+
+    const bg = ctx.createLinearGradient(0, 0, 1200, 800);
+    bg.addColorStop(0, '#2a120a');
+    bg.addColorStop(0.5, '#1f0d08');
+    bg.addColorStop(1, '#3b180b');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1200, 800);
+
+    // 證書雙層暖金邊框
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(32, 32, 1136, 736);
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(48, 48, 1104, 704);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 28px "Noto Sans TC", sans-serif';
+    ctx.fillText('TAIWANESE STREET FOOD NIGHT MARKET', 600, 115);
+
+    ctx.fillStyle = '#fffbeb';
+    ctx.font = '900 54px "Noto Sans TC", sans-serif';
+    ctx.fillText('臺灣夜市大頭家・分數證書', 600, 185);
+
+    ctx.fillStyle = '#fb923c';
+    ctx.font = 'bold 30px "Noto Sans TC", sans-serif';
+    ctx.fillText(`第 ${day} 天營業結算 ｜ 獲得稱號：『${report.stamp}』`, 600, 245);
+
+    // 分數與戰績區塊
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.fillRect(110, 290, 980, 250);
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.4)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(110, 290, 980, 250);
+
+    const stats = [
+      { label: '今日實收營業額', val: `NT$ ${totalEarned.toLocaleString()}` },
+      { label: '服務顧客總數', val: `${servedCount} 份` },
+      { label: '料理完美率', val: `${report.perfectRate}%` },
+      { label: '夜市口碑評分', val: `${avgStars.toFixed(1)} ★` }
+    ];
+    stats.forEach((st, idx) => {
+      const sx = 232 + idx * 245;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 22px "Noto Sans TC", sans-serif';
+      ctx.fillText(st.label, sx, 365);
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '900 40px "Noto Sans TC", sans-serif';
+      ctx.fillText(st.val, sx, 435);
+    });
+
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 26px "Noto Sans TC", sans-serif';
+    ctx.fillText(`「${report.summaryQuote}」`, 600, 610);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 20px "Noto Sans TC", sans-serif';
+    ctx.fillText(`累計總資產：NT$ ${this.save.money.toLocaleString()} ｜ 總出餐數：${this.save.served} 份 ｜ 最高連擊：x${this.save.combo}`, 600, 680);
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = 'bold 18px "Noto Sans TC", sans-serif';
+    ctx.fillText('Copyright © Liyuchiutiger Gongminshen', 600, 725);
+
+    const link = document.createElement('a');
+    link.download = `taiwan-night-market-certificate-day${day}.png`;
+    link.href = canvas.toDataURL('image/png');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  /** 開張下一天 */
+  startNextDay() {
+    this.save.day = (this.save.day || 1) + 1;
+    this.dailyLogs = [];
+    this.persistSave();
+    this.updateHUD();
+    this.dom.dailySummaryModal?.classList.add('hidden');
+    this.showToast(`第 ${this.save.day} 天夜市開張！頭家繼續賺大錢！`, 'success', 'fa-solid fa-store');
+  }
+
+  /** 觸發 3D 舞臺物理微震動／強烈震動 */
+  triggerScreenShake(heavy = false) {
+    const stage = this.dom.gameStage;
+    if (!stage) return;
+    const cls = heavy ? 'screen-shake-heavy' : 'screen-shake-soft';
+    stage.classList.remove('screen-shake-soft', 'screen-shake-heavy');
+    void stage.offsetWidth;
+    stage.classList.add(cls);
   }
 
   /** 顯示出餐評價紅金印章動畫 */
@@ -1310,6 +1358,9 @@ class StreetFoodGame {
 
       return `
         <article class="culture-card">
+          <div class="culture-photo-wrap">
+            <img class="culture-photo" src="image/culture/${stall.id}.jpg" alt="${stall.name}" loading="lazy" />
+          </div>
           <div class="culture-card-head">
             <div class="culture-title">
               <i class="${stall.icon}"></i>
@@ -1391,7 +1442,14 @@ class StreetFoodGame {
     const dt = Math.min((now - this.lastTick) / 1000, 0.2);
     this.lastTick = now;
 
-    if (!this.isOverview) {
+    const isAnyModalOpen = [
+      this.dom.cultureModal,
+      this.dom.upgradeModal,
+      this.dom.helpModal,
+      this.dom.dailySummaryModal
+    ].some((m) => m && !m.classList.contains('hidden'));
+
+    if (!this.isOverview && !isAnyModalOpen) {
       const stallId = this.currentStallId;
       const state = this.cookStates.get(stallId);
       const order = this.orders.get(stallId);
@@ -1399,7 +1457,7 @@ class StreetFoodGame {
 
       // 推動需要火候/時間掌控的料理進度
       if (stallId === 'takoyaki' && state.hasBatter && state.cookProgress < 105) {
-        state.cookProgress += dt * 13;
+        state.cookProgress += dt * 8.5;
         visualDirty = true;
       } else if (stallId === 'steak' && state.onGrill && !state.stopped && state.donenessProgress < 108) {
         state.donenessProgress += dt * 15;
@@ -1443,6 +1501,10 @@ class StreetFoodGame {
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', () => {
+    new StreetFoodGame();
+  });
+} else {
   new StreetFoodGame();
-});
+}

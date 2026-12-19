@@ -1,19 +1,50 @@
 /**
- * 臺灣街頭小吃 3D 遊戲系統 - 九大擬真夜市攤位資料庫、文化手札與在地臺味台詞
+ * 臺灣街頭小吃 3D 遊戲系統 - 九大擬真夜市攤位資料庫、文化手札與在地臺味臺詞
  * 全站圖示皆使用 Font Awesome 6 Free class
  */
 
 export const CUSTOMER_NAMES = [
   '夜市饕客小陳',
-  '大學生阿豪',
+  '夜衝大學生阿豪',
   '美食部落客米妮',
-  '上班族林小姐',
+  '下班厭世林小姐',
   '外國觀光客傑克',
-  '在地老饕阿伯',
-  '情侶檔小雯',
-  '放學高中生阿哲',
-  '宵夜達人凱文',
+  '巷口老饕王伯伯',
+  '健身巨巨阿凱',
+  '手搖飲常客小美',
+  '趕高鐵的工程師',
   '必比登秘密評審'
+];
+
+export const CUSTOMER_PERSONAS = [
+  { name: '巷口老饕王伯伯', type: 'regular', badge: '熟客老樣子', avatar: 'fa-solid fa-user-tie', tipMult: 1.5 },
+  { name: '手搖飲常客小美', type: 'regular', badge: '熟客老樣子', avatar: 'fa-solid fa-mug-saucer', tipMult: 1.4 },
+  { name: '趕高鐵的工程師', type: 'rush', badge: '趕車急單', avatar: 'fa-solid fa-person-running', tipMult: 1.8 },
+  { name: '下班厭世林小姐', type: 'normal', badge: '療癒宵夜', avatar: 'fa-solid fa-face-tired', tipMult: 1.2 },
+  { name: '健身巨巨阿凱', type: 'picky', badge: '極度挑嘴', avatar: 'fa-solid fa-dumbbell', tipMult: 1.3 },
+  { name: '美食公道伯', type: 'picky', badge: '犀利講評', avatar: 'fa-solid fa-glasses', tipMult: 1.4 },
+  { name: '夜衝大學生阿豪', type: 'normal', badge: '大胃王', avatar: 'fa-solid fa-graduation-cap', tipMult: 1.1 },
+  { name: '美食部落客米妮', type: 'normal', badge: '拍照打卡', avatar: 'fa-solid fa-camera-retro', tipMult: 1.3 },
+  { name: '外國觀光客傑克', type: 'normal', badge: '首次逛夜市', avatar: 'fa-solid fa-earth-americas', tipMult: 1.3 },
+  { name: '必比登秘密評審', type: 'picky', badge: '神秘評審', avatar: 'fa-solid fa-user-secret', tipMult: 2.0 }
+];
+
+export const REGULAR_QUOTES = [
+  '頭家，不用多問，老樣子來一份！',
+  '我又來報到了～照上次那個配方幫我弄就好！',
+  '今天也是老樣子喔，頭家你應該還記得我吧？'
+];
+
+export const RUSH_QUOTES = [
+  '老闆拜託快一點！我高鐵還有 10 分鐘要開了！',
+  '頭家救命，這單趕時間，做好直接幫我打包！',
+  '後面還有人在催，手腳俐落一點啊頭家！'
+];
+
+export const PICKY_QUOTES = [
+  '我這個人很講究的，熟度跟配料差一點都不行喔！',
+  '聽說你們這攤很強，我來幫大家實測看看是不是過譽！',
+  '少一味都不行，我要吃最道地的黃金比例！'
 ];
 
 export const CHEF_STAMPS = [
@@ -335,21 +366,47 @@ function pickRandom(arr) {
 }
 
 /** 依照攤位類型隨機產生一位顧客的客製化訂單與臺味對話 */
-export function generateOrderForStall(stallId, stallLevel = 1) {
+export function generateOrderForStall(stallId, stallLevel = 1, lastRegularMemory = null) {
   const stall = getStallById(stallId);
-  const customerName = pickRandom(CUSTOMER_NAMES);
-  const customerQuote = pickRandom(stall.quotes || ['頭家，來一份招牌小吃！']);
+  const persona = pickRandom(CUSTOMER_PERSONAS);
+  // 只有該攤位已有過熟客記憶，且抽中 regular 人設時，才會觸發「老樣子」考驗（約 35% 機率避免太頻繁）
+  const isRegularMystery = Boolean(lastRegularMemory && persona.type === 'regular' && Math.random() < 0.65);
+
+  let customerQuote = pickRandom(stall.quotes || ['頭家，來一份招牌小吃！']);
+  if (isRegularMystery) {
+    customerQuote = pickRandom(REGULAR_QUOTES);
+  } else if (persona.type === 'rush') {
+    customerQuote = pickRandom(RUSH_QUOTES);
+  } else if (persona.type === 'picky') {
+    customerQuote = pickRandom(PICKY_QUOTES);
+  }
+
   const priceMultiplier = 1 + (stallLevel - 1) * 0.35;
   const reward = Math.round(stall.basePrice * priceMultiplier);
+  const basePatience = persona.type === 'rush' ? 36 : 52;
 
   const baseOrder = {
     stallId,
-    customerName,
+    customerName: persona.name,
+    customerType: persona.type,
+    customerBadge: persona.badge,
+    customerAvatar: persona.avatar,
+    tipMult: persona.tipMult,
+    isRegularMystery,
+    peekedHint: false,
     customerQuote,
     reward,
-    maxPatience: 50 + (stallLevel - 1) * 4,
-    patience: 50 + (stallLevel - 1) * 4
+    maxPatience: basePatience + (stallLevel - 1) * 4,
+    patience: basePatience + (stallLevel - 1) * 4
   };
+
+  // 若為熟客老樣子，直接沿用該攤位上次記住的配方
+  if (isRegularMystery && lastRegularMemory) {
+    return {
+      ...lastRegularMemory,
+      ...baseOrder
+    };
+  }
 
   switch (stallId) {
     case 'cotton-candy': {
@@ -406,4 +463,97 @@ export function generateOrderForStall(stallId, stallLevel = 1) {
     default:
       return baseOrder;
   }
+}
+
+const PERFECT_PRAISES = [
+  { dishTitle: '巷口傳說級神作', comment: '這鍋氣跟比例直接衝破天靈蓋，明天帶全公司來排隊！' },
+  { dishTitle: '阿嬤都會比讚的古早味', comment: '太神啦頭家！吃一口眼淚差點掉下來，這才是正港臺灣味！' },
+  { dishTitle: 'Threads 爆紅排隊款', comment: '先別管熱量了，這份賣相跟口感根本必比登漏網之魚！' },
+  { dishTitle: '頭家魂燃燒極品', comment: '火候抓得比阿基師還準，吃完直接原地續攤！' }
+];
+
+const DISASTER_REVIEWS = {
+  burnt: [
+    { dishTitle: '備長炭養生限定款', comment: '頭家…這黑到發亮是加了竹炭粉嗎？咬下去滿滿的焦慮感。' },
+    { dishTitle: '火山口出土化石', comment: '消防隊等一下會不會過來關切？這脆度已經超越牙齒極限了。' }
+  ],
+  raw: [
+    { dishTitle: '半生不熟勇者挑戰', comment: '這一口下去我感覺它還在跟我的胃打招呼…頭家你火有開嗎？' },
+    { dishTitle: '生猛原味極簡派', comment: '雖然很新鮮沒錯，但這不是生魚片攤吧頭家？！' }
+  ],
+  wrongFlavor: [
+    { dishTitle: '靈魂錯置混搭風', comment: '說好的口味呢？！你是不是偷看隔壁桌的點單做出來的？' },
+    { dishTitle: '神秘實驗室特調', comment: '這組合太前衛了吧，吃下去的瞬間我懷疑了一下人生。' }
+  ],
+  missing: [
+    { dishTitle: '極簡空氣感套餐', comment: '頭家你是不是漏放了靈魂配料？這空虛感比禮拜一上班還重。' },
+    { dishTitle: '預算不足精簡版', comment: '雖然也不是不能吃，但總覺得少了一味，老闆你偷工減料喔！' }
+  ],
+  oversized: [
+    { dishTitle: '巨無霸暈碳炸彈', comment: '這尺寸也太浮誇！拿在手上路人都在看，吃完直接睡到明天！' }
+  ]
+};
+
+/** 根據失誤類型產生爆笑臺味評語與星等 */
+export function buildTasteReview(isPerfect, issueTags = [], order = null) {
+  if (isPerfect) {
+    const picked = pickRandom(PERFECT_PRAISES);
+    const regularBonusNote = order?.isRegularMystery && !order?.peekedHint ? '（沒看小抄就做出老樣子，熟客感動到快哭了！）' : '';
+    return {
+      stars: 5.0,
+      tier: 'perfect',
+      dishTitle: picked.dishTitle,
+      comment: picked.comment + regularBonusNote
+    };
+  }
+
+  // 依據錯誤標籤決定主要吐槽類型與扣星幅度
+  const issueCount = Math.max(1, issueTags.length);
+  const stars = Math.max(1.0, Number((4.0 - issueCount * 1.1).toFixed(1)));
+
+  let category = 'missing';
+  if (issueTags.includes('burnt')) category = 'burnt';
+  else if (issueTags.includes('raw')) category = 'raw';
+  else if (issueTags.includes('oversized')) category = 'oversized';
+  else if (issueTags.includes('wrongFlavor')) category = 'wrongFlavor';
+
+  const picked = pickRandom(DISASTER_REVIEWS[category] || DISASTER_REVIEWS.missing);
+  return {
+    stars,
+    tier: stars <= 2.0 ? 'disaster' : 'ok',
+    dishTitle: picked.dishTitle,
+    comment: picked.comment
+  };
+}
+
+/** 產生每日收攤結算報告稱號 */
+export function getDailySummaryReport(stats) {
+  const { servedCount, perfectCount, disasterCount, totalEarned, avgStars } = stats;
+  const perfectRate = servedCount > 0 ? Math.round((perfectCount / servedCount) * 100) : 0;
+
+  let stamp = '夜市新手頭家';
+  let summaryQuote = '萬事起頭難，明天備料再戰！';
+
+  if (servedCount === 0) {
+    stamp = '佛系純觀賞頭家';
+    summaryQuote = '今天一份都沒賣出去，原來是來夜市逛街散步的啊？';
+  } else if (disasterCount >= 3 && disasterCount > perfectCount) {
+    stamp = '暗黑料理界霸主';
+    summaryQuote = '今天客人集體懷疑人生，隔壁藥局腸胃藥賣到缺貨！';
+  } else if (perfectRate >= 80 && avgStars >= 4.5) {
+    stamp = '排隊名店神廚';
+    summaryQuote = 'Threads 已經洗版了！明天沒提早兩小時排隊根本吃不到！';
+  } else if (totalEarned >= 800) {
+    stamp = '夜市印鈔機老闆';
+    summaryQuote = '手都快抽筋了但荷包賺飽飽，今晚直接加菜吃宵夜！';
+  } else {
+    stamp = '巷口暖心頭家';
+    summaryQuote = '雖然偶爾手忙腳亂出點小包，但大家還是很喜歡你的人情味！';
+  }
+
+  return {
+    perfectRate,
+    stamp,
+    summaryQuote
+  };
 }

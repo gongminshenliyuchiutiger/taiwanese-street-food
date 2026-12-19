@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Taiwanese Street Food | 臺灣街頭小吃3D遊戲系統</title>
+  <title>Taiwanese Street Food | 臺灣夜市大頭家 3D 擺攤模擬</title>
 
   <!-- 字體載入：繁體中文 Noto Sans TC、夜市書法楷體 LXGW WenKai TC、特粗明體 Noto Serif TC 與 Outfit -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -16,12 +16,14 @@
   <!-- 主樣式表 -->
   <link rel="stylesheet" href="css/style.css" />
 
-  <!-- Three.js ES Module Import Map -->
+  <!-- Three.js, Rapier3D (WASM) & Cannon-es 物理引擎 ES Module Import Map -->
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/",
+        "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js",
+        "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
       }
     }
   </script>
@@ -34,16 +36,21 @@
         <i class="fa-solid fa-store"></i>
       </div>
       <div class="brand-titles">
-        <h1 class="main-title">Taiwanese Street Food | 臺灣街頭小吃3D遊戲系統</h1>
+        <h1 class="main-title">臺灣夜市大頭家｜Taiwanese Street Food</h1>
         <p class="sub-title">
           <i class="fa-solid fa-fire-flame-curved"></i>
-          夜市頭家擬真模擬經營・十大經典小吃自由掌廚（可滑鼠拖曳環視／滾輪縮放）
+          巷口擬真擺攤・熟客「老樣子」・暗黑料理幹話實測・每日收攤結算
         </p>
       </div>
     </div>
 
     <!-- 經營數據 HUD -->
     <div class="hud-stats">
+      <div class="stat-pill stat-shift" title="今日營業進度（每 5 單結算收攤，也可隨時打烊）">
+        <i class="fa-solid fa-calendar-day"></i>
+        <span class="stat-label" id="hud-day-label">第1天</span>
+        <strong id="hud-shift">0/5</strong>
+      </div>
       <div class="stat-pill stat-money" title="夜市營業額 (NT$)">
         <i class="fa-solid fa-coins"></i>
         <span class="stat-label">資金</span>
@@ -68,6 +75,10 @@
 
     <!-- 系統功能按鈕 -->
     <div class="header-actions">
+      <button id="btn-close-day" class="icon-btn" title="今日打烊收攤結算">
+        <i class="fa-solid fa-receipt"></i>
+        <span class="btn-text">收攤結算</span>
+      </button>
       <button id="btn-overview" class="icon-btn" title="夜市全景視角">
         <i class="fa-solid fa-street-view"></i>
         <span class="btn-text">夜市全景</span>
@@ -104,10 +115,13 @@
     </button>
   </nav>
 
-  <!-- 主要 3D 遊戲舞台與互動介面 -->
+  <!-- 主要 3D 遊戲舞臺與互動介面 -->
   <main class="game-stage">
     <!-- Three.js 3D 畫布容器 -->
     <div id="canvas-container" class="canvas-container"></div>
+
+    <!-- 滑鼠懸停桌上 3D 素材提示標籤 -->
+    <div id="prop-hover-tip" class="prop-hover-tip hidden"></div>
 
     <!-- 3D 畫面浮動提示（例如得分、出餐回饋） -->
     <div id="floating-toast-layer" class="floating-toast-layer" aria-live="polite"></div>
@@ -117,6 +131,18 @@
       <div class="chef-stamp-badge">
         <i id="stamp-icon" class="fa-solid fa-award"></i>
         <span id="stamp-title">必比登推薦</span>
+      </div>
+    </div>
+
+    <!-- 顧客試吃即時幹話評語彈出卡 -->
+    <div id="review-overlay" class="review-overlay hidden" aria-live="polite">
+      <div class="review-card" id="review-card">
+        <div class="review-card-top">
+          <span class="review-dish-badge" id="review-dish-title">巷口傳說級神作</span>
+          <span class="review-stars" id="review-stars">★★★★★ 5.0</span>
+        </div>
+        <p class="review-comment" id="review-comment">「這鍋氣直接衝破天靈蓋！」</p>
+        <div class="review-meta" id="review-meta">夜市饕客小陳・實付 NT$ 75</div>
       </div>
     </div>
 
@@ -161,9 +187,12 @@
         <div id="order-collapsible-body" class="order-collapsible-body">
           <div class="order-header">
             <div class="customer-info">
-              <span class="customer-avatar"><i class="fa-solid fa-user-astronaut"></i></span>
+              <span class="customer-avatar" id="customer-avatar"><i class="fa-solid fa-user-astronaut"></i></span>
               <div>
-                <strong id="customer-name">夜市饕客</strong>
+                <div class="customer-name-row">
+                  <strong id="customer-name">夜市饕客</strong>
+                  <span class="customer-type-badge hidden" id="customer-type-badge">熟客老樣子</span>
+                </div>
                 <span class="order-subtitle" id="customer-mood">
                   <i class="fa-solid fa-face-smile"></i> 期待美食中
                 </span>
@@ -173,6 +202,11 @@
               <i class="fa-solid fa-sack-dollar"></i> +NT$ 60
             </div>
           </div>
+
+          <!-- 熟客老樣子提示小抄按鈕 -->
+          <button id="btn-peek-regular" class="btn-peek-regular hidden" type="button">
+            <i class="fa-solid fa-note-sticky"></i> 忘記老樣子？偷看熟客小抄
+          </button>
 
           <!-- 在地臺味顧客點餐對話 -->
           <div class="customer-quote-box">
@@ -199,7 +233,7 @@
           <!-- 當前料理製作進度與狀態 -->
           <div class="cooking-status-box" id="cooking-status-box">
             <div class="status-title">
-              <i class="fa-solid fa-utensils"></i> 料理台狀態
+              <i class="fa-solid fa-utensils"></i> 料理臺狀態
             </div>
             <div id="cooking-status-content" class="status-content">
               請開始製作顧客的餐點！
@@ -218,8 +252,8 @@
       </div>
     </div>
 
-    <!-- 底部浮動操作控制台（依目前攤位動態切換專屬料理按鍵） -->
-    <section class="control-dock" id="control-dock" aria-label="攤位料理控制台">
+    <!-- 底部浮動操作控制臺（依目前攤位動態切換專屬料理按鍵） -->
+    <section class="control-dock" id="control-dock" aria-label="攤位料理控制臺">
       <div class="control-dock-inner">
         <div class="dock-step-hint" id="dock-step-hint">
           <i class="fa-solid fa-hand-pointer"></i>
@@ -374,6 +408,66 @@
     </div>
   </div>
 
+  <!-- 今日收攤結算單彈窗（臺式手寫帳單＋分享戰績） -->
+  <div id="daily-summary-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="daily-summary-title">
+    <div class="modal-card summary-receipt-card">
+      <div class="modal-header summary-receipt-header">
+        <h2 id="daily-summary-title">
+          <i class="fa-solid fa-receipt"></i> 今日夜市打烊結算單
+        </h2>
+        <button class="modal-close" data-close-modal="daily-summary-modal" aria-label="關閉">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body summary-receipt-body">
+        <div class="receipt-top-meta">
+          <span id="summary-day-badge" class="receipt-day-pill">第 1 天營業報告</span>
+          <span id="summary-stamp" class="receipt-red-stamp">排隊名店神廚</span>
+        </div>
+
+        <p id="summary-quote" class="receipt-summary-quote">
+          「Threads 已經洗版了！明天沒提早兩小時排隊根本吃不到！」
+        </p>
+
+        <div class="receipt-stats-grid">
+          <div class="receipt-stat-box">
+            <span class="r-label">今日接單</span>
+            <strong id="summary-served">0 份</strong>
+          </div>
+          <div class="receipt-stat-box">
+            <span class="r-label">完美出餐率</span>
+            <strong id="summary-rate">0%</strong>
+          </div>
+          <div class="receipt-stat-box">
+            <span class="r-label">暗黑料理</span>
+            <strong id="summary-disasters">0 份</strong>
+          </div>
+          <div class="receipt-stat-box highlight">
+            <span class="r-label">今日實收</span>
+            <strong id="summary-earned">NT$ 0</strong>
+          </div>
+        </div>
+
+        <div class="receipt-highlights-wrap">
+          <div class="receipt-section-title">
+            <i class="fa-solid fa-comment-medical"></i> 今日顧客實測精華紀錄
+          </div>
+          <ul id="summary-highlights" class="receipt-highlights-list">
+            <!-- JS 動態填入今日神作與黑歷史 -->
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer summary-receipt-footer">
+        <button id="btn-download-certificate" class="btn-secondary-share">
+          <i class="fa-solid fa-award"></i> 下載分數證書
+        </button>
+        <button id="btn-next-day" class="btn-primary">
+          <i class="fa-solid fa-sun"></i> 開張下一天！
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 頁尾：上方為 FB 粉絲專頁連結，下方為版權宣告 -->
   <footer class="site-footer">
     <div class="footer-social">
@@ -415,7 +509,7 @@
   </div>
 
   <!-- 遊戲主程式（ES Modules） -->
-  <script type="module" src="js/game.js"></script>
-  <script type="module" src="js/mascot.js"></script>
+  <script type="module" src="js/game.js?v=37"></script>
+  <script type="module" src="js/mascot.js?v=10"></script>
 </body>
 </html>

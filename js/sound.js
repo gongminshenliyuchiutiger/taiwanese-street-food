@@ -7,6 +7,8 @@ class SoundManager {
   constructor() {
     this.enabled = true;
     this.ctx = null;
+    this.ambientGain = null;
+    this.ambientStarted = false;
   }
 
   ensureContext() {
@@ -19,11 +21,55 @@ class SoundManager {
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (!this.ambientStarted) {
+      this.startNightMarketAmbience();
+    }
     return this.ctx;
+  }
+
+  /** 輕柔夜市現場環境音場（低通濾波底噪，營造真實擺攤臨場感） */
+  startNightMarketAmbience() {
+    if (!this.ctx || this.ambientStarted) return;
+    this.ambientStarted = true;
+    try {
+      const duration = 3.0;
+      const bufSize = Math.floor(this.ctx.sampleRate * duration);
+      const buffer = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.950 * b2 + white * 0.048;
+        data[i] = (b0 + b1 + b2 + white * 0.015) * 0.16;
+      }
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(520, this.ctx.currentTime);
+
+      this.ambientGain = this.ctx.createGain();
+      this.ambientGain.gain.setValueAtTime(this.enabled ? 0.035 : 0, this.ctx.currentTime);
+
+      src.connect(lp);
+      lp.connect(this.ambientGain);
+      this.ambientGain.connect(this.ctx.destination);
+      src.start();
+    } catch {
+      // 略過環境音初始化錯誤
+    }
   }
 
   toggle() {
     this.enabled = !this.enabled;
+    if (this.ambientGain && this.ctx) {
+      this.ambientGain.gain.setTargetAtTime(this.enabled ? 0.035 : 0, this.ctx.currentTime, 0.08);
+    }
     return this.enabled;
   }
 
@@ -244,6 +290,50 @@ class SoundManager {
     gain.connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.26);
+  }
+
+  /** 暗黑料理滑稽吐槽音（Wah-wah 下降三連音） */
+  playDisaster() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const notes = [311.13, 293.66, 261.63, 207.65];
+    notes.forEach((freq, idx) => {
+      const t = ctx.currentTime + idx * 0.14;
+      const dur = idx === 3 ? 0.36 : 0.13;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      if (idx === 3) {
+        osc.frequency.linearRampToValueAtTime(freq * 0.85, t + dur);
+      }
+      gain.gain.setValueAtTime(0.18, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    });
+  }
+
+  /** 今日打烊收攤清脆鐘響 */
+  playClosingBell() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const notes = [783.99, 987.77, 1174.66, 1567.98];
+    notes.forEach((freq, idx) => {
+      const t = ctx.currentTime + idx * 0.09;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.15, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.48);
+    });
   }
 }
 

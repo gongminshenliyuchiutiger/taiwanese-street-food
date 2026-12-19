@@ -409,19 +409,24 @@ export function createDetailedBroccoli() {
 /**
  * 9. 仿真章魚燒波浪美乃滋細線（真正 3D 擠壓曲線 TubeGeometry）
  */
+/**
+ * 9. 仿真波浪美乃滋擠醬曲線（平滑貼合丸子球頂弧面，無尖刺鋸齒）
+ */
 export function createZigzagMayoMesh(cx, cy, cz) {
   const pts = [];
-  for (let i = 0; i <= 8; i++) {
-    const t = i / 8;
-    const x = cx + (t - 0.5) * 0.28;
-    const z = cz + (i % 2 === 0 ? -0.1 : 0.1);
-    const arcY = cy + Math.sin(t * Math.PI) * 0.045;
-    pts.push(new THREE.Vector3(x, arcY, z));
+  const steps = 28;
+  const rSphere = 0.202;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const dx = (t - 0.5) * 0.25;
+    const dz = Math.sin(t * Math.PI * 5.0) * 0.075 * Math.sin(t * Math.PI);
+    const domeY = Math.sqrt(Math.max(0.001, rSphere * rSphere - dx * dx - dz * dz)) - 0.195;
+    pts.push(new THREE.Vector3(cx + dx, cy + domeY, cz + dz));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
   const mesh = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, 24, 0.011, 6, false),
-    new THREE.MeshPhysicalMaterial({ color: 0xfffbeb, roughness: 0.22, clearcoat: 0.7 })
+    new THREE.TubeGeometry(curve, 52, 0.013, 8, false),
+    new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.16, clearcoat: 0.85, emissive: 0xffffff, emissiveIntensity: 0.08 })
   );
   return mesh;
 }
@@ -562,13 +567,13 @@ export function createDetailedTofuPuddingSlices() {
     thickness: 0.3
   });
 
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     const shape = new THREE.Shape();
-    const rx = 0.34 - i * 0.03;
-    const ry = 0.26 - i * 0.02;
+    const rx = 0.34 - i * 0.025;
+    const ry = 0.26 - i * 0.018;
     shape.absellipse(0, 0, rx, ry, 0, Math.PI * 2, false, 0);
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.045,
+      depth: 0.042,
       bevelEnabled: true,
       bevelThickness: 0.015,
       bevelSize: 0.015,
@@ -577,9 +582,9 @@ export function createDetailedTofuPuddingSlices() {
     geo.rotateX(-Math.PI / 2);
 
     const slice = new THREE.Mesh(geo, mat);
-    slice.position.set((i - 1.5) * 0.045, 0.01 + i * 0.042, (i % 2 === 0 ? 0.04 : -0.04));
-    slice.rotation.y = i * 0.7;
-    slice.rotation.z = (i - 1.5) * 0.06;
+    slice.position.set((i - 2) * 0.04, 0.01 + i * 0.038, (i % 2 === 0 ? 0.038 : -0.038));
+    slice.rotation.y = i * 0.68;
+    slice.rotation.z = (i - 2) * 0.055;
     g.add(slice);
   }
   return g;
@@ -1198,13 +1203,13 @@ export function createHollowTakoyakiBoat(woodTex) {
 
   g.add(frontWall, backWall, leftWall, rightWall);
 
-  // 兩根交錯竹籤插在船盒角落
+  // 兩根交錯竹籤斜靠在船盒內緣（不垂直穿出盒外）
   const pickMat = new THREE.MeshStandardMaterial({ color: 0xe6c28b, roughness: 0.65 });
-  [-0.06, 0.06].forEach((px, idx) => {
-    const pick = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.56, 6), pickMat);
-    pick.position.set(0.28 + px, 0.28, 0.06);
-    pick.rotation.z = idx === 0 ? 0.24 : -0.18;
-    pick.rotation.x = 0.12;
+  [-0.04, 0.04].forEach((px, idx) => {
+    const pick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.48, 6), pickMat);
+    pick.position.set(0.05 + px, 0.075, 0.02 + idx * 0.03);
+    pick.rotation.z = Math.PI * 0.46 + (idx === 0 ? 0.06 : -0.06);
+    pick.rotation.y = idx === 0 ? 0.14 : -0.14;
     g.add(pick);
   });
 
@@ -1264,36 +1269,33 @@ export function createCurledBonitoAndSeaweed() {
 }
 
 /**
- * 27. 章魚燒職人器具：木柄翻面鐵針錐＋不鏽鋼長嘴麵糊壺
+ * 27. 章魚燒職人器具：不鏽鋼長嘴麵糊壺（單一可點擊翻面鐵針另設於 scene3d 檯面前緣空位，避免重複與穿模）
  */
 export function createTakoyakiTools(woodTex, steelTex) {
   const g = new THREE.Group();
-  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.7 });
   const steelMat = new THREE.MeshStandardMaterial({ map: steelTex, metalness: 0.85, roughness: 0.2 });
 
-  // 翻面鐵針錐（斜放於烤盤左側）
-  const pickGroup = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.26, 10), woodMat);
-  const needle = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.32, 8), steelMat);
-  needle.position.y = 0.29;
-  pickGroup.add(handle, needle);
-  pickGroup.rotation.z = -Math.PI / 2;
-  pickGroup.rotation.y = 0.3;
-  pickGroup.position.set(-1.35, 0.04, 0.55);
-  g.add(pickGroup);
-
-  // 經典不鏽鋼麵糊壺（放於左後方）
+  // 經典不鏽鋼長嘴麵糊壺（縮小比例＋敞口可見乳白麵糊，不再像大水壺）
   const pitcher = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.42, 18), steelMat);
-  body.position.y = 0.21;
-  const spout = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 10), steelMat);
+  pitcher.name = 'takoyakiPitcher';
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.36, 18, 1, true), steelMat);
+  body.position.y = 0.18;
+  const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.17, 18), steelMat);
+  bottom.rotation.x = Math.PI / 2;
+  const batterSurface = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.142, 0.142, 0.02, 18),
+    new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.18, clearcoat: 0.65 })
+  );
+  batterSurface.position.y = 0.29;
+  const spout = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.13, 10), steelMat);
   spout.rotation.z = -Math.PI * 0.42;
-  spout.position.set(0.21, 0.34, 0);
-  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.018, 8, 16, Math.PI), steelMat);
+  spout.position.set(0.17, 0.28, 0);
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.014, 8, 16, Math.PI), steelMat);
   loop.rotation.z = Math.PI / 2;
-  loop.position.set(-0.2, 0.24, 0);
-  pitcher.add(body, spout, loop);
-  pitcher.position.set(-1.48, 0, -0.35);
+  loop.position.set(-0.16, 0.2, 0);
+  pitcher.add(body, bottom, batterSurface, spout, loop);
+  pitcher.scale.setScalar(0.72);
+  pitcher.position.set(-1.42, 0, -0.45);
   g.add(pitcher);
 
   return g;
